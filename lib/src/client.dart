@@ -41,6 +41,8 @@ void _workerIsolateEntry(SendPort mainSendPort) {
 
   receivePort.listen((message) {
     if (message is _WorkerRequest) {
+      final stopwatchTotal = Stopwatch()..start();
+
       try {
         if (!initialized) {
           initialized = initHttpClient();
@@ -52,29 +54,47 @@ void _workerIsolateEntry(SendPort mainSendPort) {
 
         final ptr = message.payload.allocatePointer();
         try {
+          final stopwatchFFI = Stopwatch()..start();
           final buffer = message.type == 'single'
               ? executeRequestBinary(ptr, message.payload.length)
               : executeRequestsBatchBinary(ptr, message.payload.length);
+          stopwatchFFI.stop();
 
           if (buffer.ptr.address == 0) {
             mainSendPort.send(_WorkerResponse(message.id, error: 'Null response'));
             return;
           }
 
+          final stopwatchParse = Stopwatch()..start();
+          final result = utf8.decode(buffer.ptr.asTypedList(buffer.len));
+          stopwatchParse.stop();
+
           try {
-            final result = utf8.decode(buffer.ptr.asTypedList(buffer.len));
             mainSendPort.send(_WorkerResponse(message.id, result: result));
           } finally {
             freeBuffer(buffer.ptr, buffer.len);
           }
+
+          stopwatchTotal.stop();
+
+          // Print detailed benchmarks for this request
+          print('--- Worker Benchmark ---');
+          print('Request ID: ${message.id}');
+          print('Payload size: ${message.payload.length} bytes');
+          print('FFI call time: ${stopwatchFFI.elapsedMicroseconds} μs');
+          print('UTF8 parse time: ${stopwatchParse.elapsedMicroseconds} μs');
+          print('Total worker time: ${stopwatchTotal.elapsedMicroseconds} μs');
+          print('------------------------');
+
         } finally {
           malloc.free(ptr);
         }
-      } catch (e) {
+      } catch (e, st) {
+        print('Worker error on request ${message.id}: $e\n$st');
         mainSendPort.send(_WorkerResponse(message.id, error: e.toString()));
       }
     } else if (message == 'shutdown') {
-      if (initialized)
+      if (initialized) print('Worker shutting down...');
       receivePort.close();
     }
   });
@@ -112,6 +132,7 @@ class FlutterRustHttp {
         _initialized = true;
         _initCompleter?.complete();
         _initCompleter = null;
+        print('Worker initialized and ready.');
       } else if (message is _WorkerResponse) {
         final completer = _pendingRequests.remove(message.id);
         if (completer != null && !completer.isCompleted) {
@@ -134,7 +155,10 @@ class FlutterRustHttp {
     final id = 'req_${_requestIdCounter++}';
     final completer = Completer<String>();
     _pendingRequests[id] = completer;
+
+    print('Sending request $id with payload ${payload.length} bytes');
     _workerSendPort!.send(_WorkerRequest(id, type, payload));
+
     return completer.future;
   }
 
@@ -152,6 +176,7 @@ class FlutterRustHttp {
     return (jsonDecode(result) as List).cast<Map<String, dynamic>>();
   }
 
+  // GET / POST / PUT / DELETE helpers
   @pragma('vm:prefer-inline')
   Future<Map<String, dynamic>> get(String url, {Map<String, dynamic>? headers}) {
     return request(_createCompleteRequest(url, 'GET', headers));
@@ -215,5 +240,6 @@ class FlutterRustHttp {
     _receivePort = null;
     _initialized = false;
     _initCompleter = null;
+    print('FlutterRustHttp shutdown complete.');
   }
 }

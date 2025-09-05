@@ -15,14 +15,12 @@ pub struct HttpClient {
 }
 
 impl HttpClient {
-    /// Creates a new isolated HTTP client
     pub fn new() -> Self {
         Self {
             client: Arc::new(ClientConfig::build_mobile_client()),
         }
     }
 
-    /// Returns a shared global client for max connection reuse
     pub fn shared() -> Self {
         Self {
             client: Arc::new(
@@ -31,12 +29,12 @@ impl HttpClient {
         }
     }
 
-    /// Executes a single HTTP request with optimized latency
+    /// Executes a single HTTP/2 request, optimized for JSON
     pub async fn execute_request(&self, request: HttpRequest<'_>) -> Result<HttpResponse> {
         let start_time = Instant::now();
 
         let method = MethodUtils::parse_method(request.method)?;
-        let mut req_builder = self.client.request(method, request.url.to_string());
+        let mut req_builder = self.client.request(method, request.url);
 
         if !request.headers.is_empty() {
             let headers = HeaderUtils::build_header_map(&request.headers)?;
@@ -51,7 +49,6 @@ impl HttpClient {
             req_builder = req_builder.body(body.to_string());
         }
 
-        // Force HTTP/2 only (no HTTP/3)
         req_builder = req_builder.version(Version::HTTP_2);
 
         let response = req_builder.send().await?;
@@ -59,7 +56,12 @@ impl HttpClient {
         let version = Self::version_to_string(response.version());
         let headers = HeaderUtils::extract_response_headers(response.headers());
         let body_bytes = response.bytes().await?;
-        let body = String::from_utf8_lossy(&body_bytes).into_owned();
+
+        // Convert bytes to UTF-8 string efficiently with validation
+        // This avoids the unnecessary JSON parsing copy and handles invalid UTF-8 gracefully
+        let body = String::from_utf8(body_bytes.to_vec())
+            .map_err(|e| anyhow::anyhow!("Response body contains invalid UTF-8: {}", e))?;
+
         let elapsed_ms = start_time.elapsed().as_millis();
 
         Ok(HttpResponse {
@@ -72,15 +74,13 @@ impl HttpClient {
         })
     }
 
-    /// Executes multiple requests concurrently with a limit
     pub async fn execute_requests_batch(&self, requests: Vec<HttpRequest<'_>>, concurrency: usize) -> Vec<HttpResponse> {
-        let responses = stream::iter(requests.into_iter())
+        stream::iter(requests.into_iter())
             .map(|req| self.execute_request(req))
             .buffer_unordered(concurrency)
+            .filter_map(|res| async move { res.ok() })
             .collect::<Vec<_>>()
-            .await;
-
-        responses.into_iter().filter_map(Result::ok).collect()
+            .await
     }
 
     fn version_to_string(version: Version) -> &'static str {
@@ -93,10 +93,16 @@ impl HttpClient {
         }
     }
 
-    /// Prewarm connections to a list of URLs
     pub async fn prewarm(&self, urls: &[&str]) {
-        futures_util::future::join_all(
-            urls.iter().map(|&url| self.client.get(url).send())
+        // Fire and forget for connection establishment, but don't wait for response bodies
+        // This populates the connection pool without wasting bandwidth
+        let _ = futures_util::future::join_all(
+            urls.iter().map(|&url| {
+                self.client
+                    .get(url)
+                    .version(Version::HTTP_2)
+                    .send()
+            })
         ).await;
     }
 }

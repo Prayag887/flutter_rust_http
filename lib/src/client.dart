@@ -1,117 +1,27 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
-
-import 'bindings.dart';
 import 'dart:ffi';
 
-class _WorkerRequest {
-  final String id;
-  final String type;
-  final Uint8List payload;
-
-  _WorkerRequest(this.id, this.type, this.payload);
-}
-
-class _WorkerResponse {
-  final String id;
-  final String? result;
-  final String? error;
-
-  _WorkerResponse(this.id, {this.result, this.error});
-}
-
-extension _Uint8ListPtr on Uint8List {
-  @pragma('vm:prefer-inline')
-  Pointer<Uint8> allocatePointer() {
-    final ptr = malloc<Uint8>(length);
-    ptr.asTypedList(length).setRange(0, length, this);
-    return ptr;
-  }
-}
-
-void _workerIsolateEntry(SendPort mainSendPort) {
-  final receivePort = ReceivePort();
-  bool initialized = false;
-
-  // Send port immediately
-  mainSendPort.send(receivePort.sendPort);
-
-  receivePort.listen((message) {
-    if (message is _WorkerRequest) {
-      final stopwatchTotal = Stopwatch()..start();
-
-      try {
-        if (!initialized) {
-          initialized = initHttpClient();
-          if (!initialized) {
-            mainSendPort.send(_WorkerResponse(message.id, error: 'Init failed'));
-            return;
-          }
-        }
-
-        final ptr = message.payload.allocatePointer();
-        try {
-          final stopwatchFFI = Stopwatch()..start();
-          final buffer = message.type == 'single'
-              ? executeRequestBinary(ptr, message.payload.length)
-              : executeRequestsBatchBinary(ptr, message.payload.length);
-          stopwatchFFI.stop();
-
-          if (buffer.ptr.address == 0) {
-            mainSendPort.send(_WorkerResponse(message.id, error: 'Null response'));
-            return;
-          }
-
-          final stopwatchParse = Stopwatch()..start();
-          final result = utf8.decode(buffer.ptr.asTypedList(buffer.len));
-          stopwatchParse.stop();
-
-          try {
-            mainSendPort.send(_WorkerResponse(message.id, result: result));
-          } finally {
-            freeBuffer(buffer.ptr, buffer.len);
-          }
-
-          stopwatchTotal.stop();
-
-          // Print detailed benchmarks for this request
-          print('--- Worker Benchmark ---');
-          print('Request ID: ${message.id}');
-          print('Payload size: ${message.payload.length} bytes');
-          print('FFI call time: ${stopwatchFFI.elapsedMicroseconds} μs');
-          print('UTF8 parse time: ${stopwatchParse.elapsedMicroseconds} μs');
-          print('Total worker time: ${stopwatchTotal.elapsedMicroseconds} μs');
-          print('------------------------');
-
-        } finally {
-          malloc.free(ptr);
-        }
-      } catch (e, st) {
-        print('Worker error on request ${message.id}: $e\n$st');
-        mainSendPort.send(_WorkerResponse(message.id, error: e.toString()));
-      }
-    } else if (message == 'shutdown') {
-      if (initialized) print('Worker shutting down...');
-      receivePort.close();
-    }
-  });
-}
+import 'bindings.dart';
 
 class FlutterRustHttp {
   static final FlutterRustHttp instance = FlutterRustHttp._private();
   FlutterRustHttp._private();
 
   bool _initialized = false;
-  Isolate? _workerIsolate;
-  SendPort? _workerSendPort;
-  final Map<String, Completer<String>> _pendingRequests = <String, Completer<String>>{};
-  int _requestIdCounter = 0;
   Completer<void>? _initCompleter;
-  ReceivePort? _receivePort;
+  int _nextToken = 0;
+  final Map<int, Completer<dynamic>> _completers = {};
 
+  Timer? _pollTimer;
+  late final Pointer<NativeFunction<CompletionCallback>> _callbackPointer;
+
+  // Static reference for the completion callback
+  static FlutterRustHttp get _callbackInstance => instance;
+
+  /// Initialize - sets up the Rust client and starts polling for completions
   Future<void> init() async {
     if (_initialized) return;
     if (_initCompleter != null) {
@@ -120,63 +30,255 @@ class FlutterRustHttp {
     }
 
     _initCompleter = Completer<void>();
-    await _startWorkerIsolate();
-  }
 
-  Future<void> _startWorkerIsolate() async {
-    _receivePort = ReceivePort();
-
-    _receivePort!.listen((message) {
-      if (message is SendPort && !_initialized) {
-        _workerSendPort = message;
-        _initialized = true;
-        _initCompleter?.complete();
-        _initCompleter = null;
-        print('Worker initialized and ready.');
-      } else if (message is _WorkerResponse) {
-        final completer = _pendingRequests.remove(message.id);
-        if (completer != null && !completer.isCompleted) {
-          if (message.error != null) {
-            completer.completeError(Exception(message.error!));
-          } else {
-            completer.complete(message.result!);
-          }
-        }
+    try {
+      // Initialize Rust HTTP client
+      final ok = initHttpClient();
+      if (!ok) {
+        throw Exception('initHttpClient() failed');
       }
+
+      // Create callback pointer for polling
+      _callbackPointer = Pointer.fromFunction<CompletionCallback>(_staticCompletionCallback);
+
+      // Start polling timer (every 16ms = ~60 FPS)
+      _startPolling();
+
+      _initialized = true;
+      _initCompleter!.complete();
+      _initCompleter = null;
+      print('Rust HTTP client initialized with polling.');
+    } catch (e) {
+      _initCompleter!.completeError(e);
+      _initCompleter = null;
+      rethrow;
+    }
+  }
+
+  /// Start polling timer for async completions
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(milliseconds: 16), (_) {
+      _pollCompletions();
     });
-
-    _workerIsolate = await Isolate.spawn(_workerIsolateEntry, _receivePort!.sendPort);
   }
 
-  @pragma('vm:prefer-inline')
-  Future<String> _sendRequest(String type, Uint8List payload) async {
-    if (!_initialized) await init();
+  /// Poll for completed async operations
+  void _pollCompletions() {
+    // Skip polling if no pending requests
+    if (_completers.isEmpty) return;
 
-    final id = 'req_${_requestIdCounter++}';
-    final completer = Completer<String>();
-    _pendingRequests[id] = completer;
+    // Optional: Check if there are any completions before polling
+    if (!hasPendingCompletions()) return;
 
-    print('Sending request $id with payload ${payload.length} bytes');
-    _workerSendPort!.send(_WorkerRequest(id, type, payload));
-
-    return completer.future;
+    // Poll up to 100 completions per tick
+    try {
+      final processed = pollCompletions(_callbackPointer, 100);
+      // Optional: log if needed for debugging
+      // if (processed > 0) print('Processed $processed completions');
+    } catch (e) {
+      print('Error polling completions: $e');
+    }
   }
 
+  /// Static completion callback handler - called from Rust via polling
+  static void _staticCompletionCallback(int token, Pointer<Uint8> ptr, int len) {
+    _callbackInstance._handleCompletion(token, ptr, len);
+  }
+
+  /// Instance method to handle completion - called from static callback
+  void _handleCompletion(int token, Pointer<Uint8> ptr, int len) {
+    final completer = _completers.remove(token);
+    if (completer == null) {
+      print('Warning: No completer found for token $token');
+      // Still need to free the buffer even if no completer
+      if (ptr != nullptr && len > 0) {
+        freeBuffer(ptr, len);
+      }
+      return;
+    }
+
+    try {
+      if (ptr == nullptr || len == 0) {
+        completer.completeError(Exception('Request failed in Rust'));
+        return;
+      }
+
+      // Copy the result data
+      final resultBytes = ptr.asTypedList(len).toList();
+
+      // Free the Rust buffer immediately after copying
+      freeBuffer(ptr, len);
+
+      // Parse JSON result
+      final resultJson = utf8.decode(resultBytes);
+      final result = jsonDecode(resultJson);
+      completer.complete(result);
+    } catch (e) {
+      // Make sure to free buffer even on error
+      if (ptr != nullptr && len > 0) {
+        try {
+          freeBuffer(ptr, len);
+        } catch (_) {}
+      }
+      completer.completeError(e);
+    }
+  }
+
+  /// Ultra-fast single request using Rust's async worker (zero-copy)
   @pragma('vm:prefer-inline')
   Future<Map<String, dynamic>> request(Map<String, dynamic> payload) async {
-    final jsonBytes = utf8.encode(jsonEncode(payload));
-    final result = await _sendRequest('single', Uint8List.fromList(jsonBytes));
-    return jsonDecode(result) as Map<String, dynamic>;
+    await init();
+
+    // Convert to JSON bytes
+    final jsonStr = jsonEncode(payload);
+    final jsonBytes = utf8.encode(jsonStr);
+
+    // Use zero-copy owned buffer
+    final buffer = allocateRequestBuffer(jsonBytes.length);
+    if (buffer.ptr == nullptr) {
+      throw Exception('Failed to allocate buffer');
+    }
+
+    try {
+      // Copy data into Rust-allocated buffer
+      final nativeList = buffer.ptr.asTypedList(buffer.cap);
+      nativeList.setRange(0, jsonBytes.length, jsonBytes);
+
+      // Set the actual length
+      setBufferLen(buffer.ptr, jsonBytes.length, buffer.cap);
+
+      // Generate unique token for this async operation
+      final token = _nextToken++;
+      final completer = Completer<Map<String, dynamic>>();
+      _completers[token] = completer;
+
+      // Execute async - returns immediately, result comes via callback
+      final success = executeRequestBinaryAsync(
+        buffer.ptr,
+        jsonBytes.length,
+        buffer.cap,
+        token,
+      );
+
+      if (!success) {
+        _completers.remove(token);
+        throw Exception('Failed to send async request to Rust');
+      }
+
+      // Buffer ownership transferred to Rust, don't free it here
+      // Rust will free it after processing
+      return await completer.future;
+    } catch (e) {
+      // Only free buffer if we failed before transferring ownership
+      freeBufferWithCapacity(buffer.ptr, 0, buffer.cap);
+      rethrow;
+    }
   }
 
+  /// Ultra-fast batch request using Rust's async worker (zero-copy)
   @pragma('vm:prefer-inline')
   Future<List<Map<String, dynamic>>> requestBatch(List<Map<String, dynamic>> payloads) async {
-    final jsonBytes = utf8.encode(jsonEncode(payloads));
-    final result = await _sendRequest('batch', Uint8List.fromList(jsonBytes));
-    return (jsonDecode(result) as List).cast<Map<String, dynamic>>();
+    await init();
+
+    final jsonStr = jsonEncode(payloads);
+    final jsonBytes = utf8.encode(jsonStr);
+
+    final buffer = allocateRequestBuffer(jsonBytes.length);
+    if (buffer.ptr == nullptr) {
+      throw Exception('Failed to allocate buffer');
+    }
+
+    try {
+      final nativeList = buffer.ptr.asTypedList(buffer.cap);
+      nativeList.setRange(0, jsonBytes.length, jsonBytes);
+
+      // Set the actual length
+      setBufferLen(buffer.ptr, jsonBytes.length, buffer.cap);
+
+      final token = _nextToken++;
+      final completer = Completer<List<Map<String, dynamic>>>();
+      _completers[token] = completer;
+
+      final success = executeRequestsBatchBinaryAsync(
+        buffer.ptr,
+        jsonBytes.length,
+        buffer.cap,
+        token,
+      );
+
+      if (!success) {
+        _completers.remove(token);
+        throw Exception('Failed to send async batch request to Rust');
+      }
+
+      return await completer.future;
+    } catch (e) {
+      freeBufferWithCapacity(buffer.ptr, 0, buffer.cap);
+      rethrow;
+    }
   }
 
-  // GET / POST / PUT / DELETE helpers
+  /// Synchronous fallback for compatibility (uses Future but blocks in Rust)
+  @pragma('vm:prefer-inline')
+  Future<Map<String, dynamic>> requestSync(Map<String, dynamic> payload) async {
+    await init();
+
+    final jsonStr = jsonEncode(payload);
+    final jsonBytes = utf8.encode(jsonStr);
+
+    // Allocate temporary buffer for synchronous call
+    final ptr = malloc<Uint8>(jsonBytes.length);
+    try {
+      ptr.asTypedList(jsonBytes.length).setAll(0, jsonBytes);
+      final buffer = executeRequestBinary(ptr, jsonBytes.length);
+
+      if (buffer.ptr == nullptr) {
+        throw Exception('Null response from Rust');
+      }
+
+      try {
+        final resultBytes = buffer.ptr.asTypedList(buffer.len);
+        final resultJson = utf8.decode(resultBytes);
+        return jsonDecode(resultJson) as Map<String, dynamic>;
+      } finally {
+        freeBuffer(buffer.ptr, buffer.len);
+      }
+    } finally {
+      malloc.free(ptr);
+    }
+  }
+
+  /// Synchronous batch fallback for compatibility
+  @pragma('vm:prefer-inline')
+  Future<List<Map<String, dynamic>>> requestBatchSync(List<Map<String, dynamic>> payloads) async {
+    await init();
+
+    final jsonStr = jsonEncode(payloads);
+    final jsonBytes = utf8.encode(jsonStr);
+
+    final ptr = malloc<Uint8>(jsonBytes.length);
+    try {
+      ptr.asTypedList(jsonBytes.length).setAll(0, jsonBytes);
+      final buffer = executeRequestsBatchBinary(ptr, jsonBytes.length);
+
+      if (buffer.ptr == nullptr) {
+        throw Exception('Null response from Rust');
+      }
+
+      try {
+        final resultBytes = buffer.ptr.asTypedList(buffer.len);
+        final resultJson = utf8.decode(resultBytes);
+        return (jsonDecode(resultJson) as List).cast<Map<String, dynamic>>();
+      } finally {
+        freeBuffer(buffer.ptr, buffer.len);
+      }
+    } finally {
+      malloc.free(ptr);
+    }
+  }
+
+  // HTTP helper methods - all async now
   @pragma('vm:prefer-inline')
   Future<Map<String, dynamic>> get(String url, {Map<String, dynamic>? headers}) {
     return request(_createCompleteRequest(url, 'GET', headers));
@@ -192,6 +294,13 @@ class FlutterRustHttp {
   @pragma('vm:prefer-inline')
   Future<Map<String, dynamic>> put(String url, {Map<String, dynamic>? headers, dynamic body}) {
     final req = _createCompleteRequest(url, 'PUT', headers);
+    if (body != null) req['body'] = body;
+    return request(req);
+  }
+
+  @pragma('vm:prefer-inline')
+  Future<Map<String, dynamic>> patch(String url, {Map<String, dynamic>? headers, dynamic body}) {
+    final req = _createCompleteRequest(url, 'PATCH', headers);
     if (body != null) req['body'] = body;
     return request(req);
   }
@@ -221,25 +330,34 @@ class FlutterRustHttp {
     };
   }
 
+  /// Clean up resources
   Future<void> shutdown() async {
-    if (!_initialized) return;
+    // Stop polling
+    _pollTimer?.cancel();
+    _pollTimer = null;
 
-    for (final completer in _pendingRequests.values) {
+    // Complete all pending requests with error
+    _completers.forEach((token, completer) {
       if (!completer.isCompleted) {
-        completer.completeError(Exception('Shutdown'));
+        completer.completeError(Exception('Client shutdown'));
       }
-    }
-    _pendingRequests.clear();
+    });
+    _completers.clear();
 
-    _workerSendPort?.send('shutdown');
-    _workerIsolate?.kill(priority: Isolate.immediate);
-    _receivePort?.close();
-
-    _workerIsolate = null;
-    _workerSendPort = null;
-    _receivePort = null;
+    shutdownHttpClient();
     _initialized = false;
-    _initCompleter = null;
-    print('FlutterRustHttp shutdown complete.');
   }
+
+  // Get pending request count for debugging
+  int get pendingRequests => _completers.length;
+
+  // Get pending completions count from Rust
+  int get pendingCompletions => pendingCompletionsCount();
 }
+
+// FFI function signature for the completion callback
+typedef CompletionCallback = Void Function(
+    Uint64 token,
+    Pointer<Uint8> ptr,
+    Uint64 len,
+    );

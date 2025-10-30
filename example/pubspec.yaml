@@ -3,7 +3,7 @@ description: "Demonstrates how to use the flutter_rust_http plugin with benchmar
 publish_to: 'none'
 
 environment:
-  sdk: '>=3.9.0 <4.0.0'
+  sdk: '>=2.19.0 <4.0.0'
 
 dependencies:
   flutter:

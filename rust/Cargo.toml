@@ -20,11 +20,8 @@ zune-core = "0.4"
 mozjpeg = "0.10"
 webp = "0.3"
 
-# HTTP
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "stream"] }
-rustls = "0.23"
-rustls-native-certs = "0.7"
-webpki-roots = "0.26"
+# HTTP - rustls-tls doesn't have http2 feature, it's built-in
+reqwest = { version = "0.11", default-features = false, features = ["rustls-tls", "stream"] }
 
 # Async runtime
 tokio = { version = "1", features = ["rt-multi-thread", "fs", "time"] }

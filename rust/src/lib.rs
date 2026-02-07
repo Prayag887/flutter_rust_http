@@ -91,35 +91,17 @@ impl Default for LoadConfig {
 // ============================================================================
 // HTTP CLIENT (Rustls + HTTP/2)
 // ============================================================================
-
 use once_cell::sync::Lazy;
 use reqwest::Client;
 
-// Fix 1: HTTP Client - Remove .certs field access
 static HTTP_CLIENT: Lazy<Client> = Lazy::new(|| {
-    use rustls::{ClientConfig, RootCertStore};
-
-    let mut root_store = RootCertStore::empty();
-
-    // Load native certs - FIX: certs is already a Vec, no .certs field
-    if let Ok(certs) = rustls_native_certs::load_native_certs() {
-        for cert in certs {
-            let _ = root_store.add(cert);
-        }
-    }
-
-    // Fallback to webpki
-    root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-
-    let tls_config = ClientConfig::builder()
-        .with_root_certificates(root_store)
-        .with_no_client_auth();
-
     Client::builder()
-        .use_preconfigured_tls(tls_config)
-        .http2_prior_knowledge()
+        .user_agent("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
         .pool_max_idle_per_host(10)
         .pool_idle_timeout(std::time::Duration::from_secs(90))
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .timeout(std::time::Duration::from_secs(60))
+        .tcp_keepalive(Some(std::time::Duration::from_secs(60)))
         .build()
         .expect("Failed to build HTTP client")
 });
@@ -289,10 +271,34 @@ fn decode_jpeg(bytes: &[u8]) -> Result<ImageData, String> {
     options.jpeg_set_out_colorspace(ColorSpace::RGBA);
 
     let mut decoder = JpegDecoder::new_with_options(bytes, options);
-    let pixels = decoder.decode()
+
+    let pixels = decoder
+        .decode()
         .map_err(|e| format!("JPEG decode: {:?}", e))?;
 
-    let info = decoder.info().ok_or("No image info")?;
+    let info = decoder
+        .info()
+        .ok_or("No JPEG image info")?;
+
+    // 🔒 HARD invariant: RGBA8 must be width * height * 4
+    let expected_len = (info.width as usize)
+        * (info.height as usize)
+        * 4;
+
+    if pixels.len() != expected_len {
+        // 🔥 Slow but correct fallback (runs only for broken / exotic JPEGs)
+        let img = image::load_from_memory(bytes)
+            .map_err(|e| format!("JPEG fallback decode: {}", e))?
+            .to_rgba8();
+
+        let (w, h) = img.dimensions();
+
+        return Ok(ImageData {
+            width: w,
+            height: h,
+            data: img.into_raw(),
+        });
+    }
 
     Ok(ImageData {
         width: info.width as u32,
@@ -338,7 +344,6 @@ impl DecodeQuality {
     }
 }
 
-// Fix 2: CpuExtensions - Use static instance instead of new()
 #[flutter_rust_bridge::frb(sync)]
 pub fn resize_image(
     img: ImageData,
@@ -354,16 +359,42 @@ pub fn resize_image(
         return Ok(img);
     }
 
+    // 🔒 HARD VALIDATION (cheap, mandatory)
+    let expected_len = (img.width as usize)
+        * (img.height as usize)
+        * 4;
+
+    if img.data.len() != expected_len {
+        return Err(format!(
+            "Invalid RGBA buffer: got {}, expected {} ({}x{})",
+            img.data.len(),
+            expected_len,
+            img.width,
+            img.height
+        ));
+    }
+
     use fast_image_resize::{Resizer, ResizeOptions, ResizeAlg, PixelType};
 
-    let src = Image::from_vec_u8(img.width, img.height, img.data, PixelType::U8x4)
-        .map_err(|e| format!("Image create: {}", e))?;
+    let src = Image::from_vec_u8(
+        img.width,
+        img.height,
+        img.data,
+        PixelType::U8x4,
+    )
+    .map_err(|e| format!("Image create: {}", e))?;
 
     let mut dst = Image::new(target_width, target_height, PixelType::U8x4);
 
     let mut resizer = Resizer::new();
 
-    resizer.resize(&src, &mut dst, &ResizeOptions::new().resize_alg(ResizeAlg::Convolution(quality.to_filter())))
+    resizer
+        .resize(
+            &src,
+            &mut dst,
+            &ResizeOptions::new()
+                .resize_alg(ResizeAlg::Convolution(quality.to_filter())),
+        )
         .map_err(|e| format!("Resize: {}", e))?;
 
     Ok(ImageData {
@@ -630,7 +661,11 @@ pub fn calculate_memory_size(width: u32, height: u32) -> u64 {
 }
 
 pub async fn init() {
+
+    // Initialize HTTP client (triggers lazy initialization)
     let _ = &*HTTP_CLIENT;
+
+    // Initialize cache
     init_cache("glide_cache".into(), 100, 500).await;
 }
 

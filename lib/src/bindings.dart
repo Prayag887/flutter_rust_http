@@ -75,7 +75,7 @@ class LoadConfig {
     this.targetWidth,
     this.targetHeight,
     required this.quality,
-    required this.fit,
+    this.fit = generated.BoxFit.contain,
     required this.cachePolicy,
     required this.priority,
     this.headers = const [],

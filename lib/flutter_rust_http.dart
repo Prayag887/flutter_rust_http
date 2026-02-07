@@ -11,7 +11,7 @@ DecodeQuality,
 ImageProcessingException,
 ImageLoaderConfig;
 
-export './src/client.dart' show ImageLoaderClient;
+export './src/client.dart';
 
 /// Note: We no longer need to re-export GeneratedImageData separately
 /// since ImageData is already exported from bindings.dart

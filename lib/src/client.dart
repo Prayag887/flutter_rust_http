@@ -1,5 +1,7 @@
 // client.dart
+import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter_rust_http/generated_bindings.dart/lib.dart' as generated;
 
 import 'bindings.dart';
@@ -50,6 +52,39 @@ class ImageLoaderClient {
   // ============================================================
   // Image Loading from URL
   // ============================================================
+
+  static Future<ui.Image> toUiImage(ImageData image) async {
+    final completer = Completer<ui.Image>();
+    // Make sure pixels are Uint8List
+    final bytes =image.pixels;
+
+    ui.decodeImageFromPixels(
+      bytes,
+      image.width,
+      image.height,
+      ui.PixelFormat.rgba8888,
+          (img) => completer.complete(img),
+    );
+
+    return completer.future;
+  }
+
+  static Future<ui.Image> loadUiImageFromUrl({
+    required String url,
+    int? targetWidth,
+    int? targetHeight,
+    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
+    generated.BoxFit fit = generated.BoxFit.contain,
+  }) async {
+    final image = await loadFromUrl(
+      url: url,
+      targetWidth: targetWidth,
+      targetHeight: targetHeight,
+      quality: quality,
+      fit: fit,
+    );
+    return await toUiImage(image);
+  }
 
   /// Load image from URL with optional configuration
   static Future<ImageData> loadFromUrl({

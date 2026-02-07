@@ -1,26 +1,33 @@
-class HttpException implements Exception {
+// exceptions.dart
+class ImageCacheException implements Exception {
   final String message;
-  final int? statusCode;
-  final dynamic response;
+  final String? url;
 
-  HttpException(this.message, {this.statusCode, this.response});
+  ImageCacheException(this.message, {this.url});
 
   @override
-  String toString() => 'HttpException: $message${statusCode != null ? ' ($statusCode)' : ''}';
+  String toString() {
+    return 'ImageCacheException: $message${url != null ? ' (URL: $url)' : ''}';
+  }
 }
 
-class NetworkException extends HttpException {
-  NetworkException(String message) : super(message);
+class NetworkException implements Exception {
+  final String message;
+  final int? statusCode;
+
+  NetworkException(this.message, {this.statusCode});
+
+  @override
+  String toString() {
+    return 'NetworkException: $message${statusCode != null ? ' (Status: $statusCode)' : ''}';
+  }
 }
 
-class TimeoutException extends HttpException {
-  TimeoutException(String message) : super(message);
-}
+class CacheException implements Exception {
+  final String message;
 
-class ClientException extends HttpException {
-  ClientException(String message) : super(message);
-}
+  CacheException(this.message);
 
-class ServerException extends HttpException {
-  ServerException(String message, int statusCode) : super(message, statusCode: statusCode);
+  @override
+  String toString() => 'CacheException: $message';
 }

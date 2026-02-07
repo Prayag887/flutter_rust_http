@@ -1,363 +1,387 @@
-import 'dart:async';
-import 'dart:convert';
+// client.dart
 import 'dart:typed_data';
-import 'package:ffi/ffi.dart';
-import 'dart:ffi';
+import 'package:flutter_rust_http/generated_bindings.dart/lib.dart' as generated;
 
 import 'bindings.dart';
 
-class FlutterRustHttp {
-  static final FlutterRustHttp instance = FlutterRustHttp._private();
-  FlutterRustHttp._private();
+/// High-level client for image loading and processing
+/// Provides a simplified API over the ImageLoaderBinding
+class ImageLoaderClient {
+  static final ImageLoaderBinding _binding = ImageLoaderBinding();
 
-  bool _initialized = false;
-  Completer<void>? _initCompleter;
-  int _nextToken = 0;
-  final Map<int, Completer<dynamic>> _completers = {};
-
-  Timer? _pollTimer;
-  late final Pointer<NativeFunction<CompletionCallback>> _callbackPointer;
-
-  // Static reference for the completion callback
-  static FlutterRustHttp get _callbackInstance => instance;
-
-  /// Initialize - sets up the Rust client and starts polling for completions
-  Future<void> init() async {
-    if (_initialized) return;
-    if (_initCompleter != null) {
-      await _initCompleter!.future;
-      return;
-    }
-
-    _initCompleter = Completer<void>();
-
+  /// Initialize the image loader with optional configuration
+  static Future<bool> initialize({ImageLoaderConfig? config}) async {
     try {
-      // Initialize Rust HTTP client
-      final ok = initHttpClient();
-      if (!ok) {
-        throw Exception('initHttpClient() failed');
-      }
-
-      // Create callback pointer for polling
-      _callbackPointer = Pointer.fromFunction<CompletionCallback>(_staticCompletionCallback);
-
-      // Start polling timer (every 16ms = ~60 FPS)
-      _startPolling();
-
-      _initialized = true;
-      _initCompleter!.complete();
-      _initCompleter = null;
-      print('Rust HTTP client initialized with polling.');
-    } catch (e) {
-      _initCompleter!.completeError(e);
-      _initCompleter = null;
-      rethrow;
+      await _binding.initialize(config: config);
+      return true;
+    } catch (e, st) {
+      print('Failed to initialize ImageLoader: $e\n$st');
+      return false;
     }
   }
 
-  /// Start polling timer for async completions
-  void _startPolling() {
-    _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(const Duration(milliseconds: 16), (_) {
-      _pollCompletions();
-    });
-  }
+  // ============================================================
+  // Cache Management
+  // ============================================================
 
-  /// Poll for completed async operations
-  void _pollCompletions() {
-    // Skip polling if no pending requests
-    if (_completers.isEmpty) return;
-
-    // Optional: Check if there are any completions before polling
-    if (!hasPendingCompletions()) return;
-
-    // Poll up to 100 completions per tick
-    try {
-      final processed = pollCompletions(_callbackPointer, 100);
-      // Optional: log if needed for debugging
-      // if (processed > 0) print('Processed $processed completions');
-    } catch (e) {
-      print('Error polling completions: $e');
-    }
-  }
-
-  /// Static completion callback handler - called from Rust via polling
-  static void _staticCompletionCallback(int token, Pointer<Uint8> ptr, int len) {
-    _callbackInstance._handleCompletion(token, ptr, len);
-  }
-
-  /// Instance method to handle completion - called from static callback
-  void _handleCompletion(int token, Pointer<Uint8> ptr, int len) {
-    final completer = _completers.remove(token);
-    if (completer == null) {
-      print('Warning: No completer found for token $token');
-      // Still need to free the buffer even if no completer
-      if (ptr != nullptr && len > 0) {
-        freeBuffer(ptr, len);
-      }
-      return;
-    }
-
-    try {
-      if (ptr == nullptr || len == 0) {
-        completer.completeError(Exception('Request failed in Rust'));
-        return;
-      }
-
-      // Copy the result data
-      final resultBytes = ptr.asTypedList(len).toList();
-
-      // Free the Rust buffer immediately after copying
-      freeBuffer(ptr, len);
-
-      // Parse JSON result
-      final resultJson = utf8.decode(resultBytes);
-      final result = jsonDecode(resultJson);
-      completer.complete(result);
-    } catch (e) {
-      // Make sure to free buffer even on error
-      if (ptr != nullptr && len > 0) {
-        try {
-          freeBuffer(ptr, len);
-        } catch (_) {}
-      }
-      completer.completeError(e);
-    }
-  }
-
-  /// Ultra-fast single request using Rust's async worker (zero-copy)
-  @pragma('vm:prefer-inline')
-  Future<Map<String, dynamic>> request(Map<String, dynamic> payload) async {
-    await init();
-
-    // Convert to JSON bytes
-    final jsonStr = jsonEncode(payload);
-    final jsonBytes = utf8.encode(jsonStr);
-
-    // Use zero-copy owned buffer
-    final buffer = allocateRequestBuffer(jsonBytes.length);
-    if (buffer.ptr == nullptr) {
-      throw Exception('Failed to allocate buffer');
-    }
-
-    try {
-      // Copy data into Rust-allocated buffer
-      final nativeList = buffer.ptr.asTypedList(buffer.cap);
-      nativeList.setRange(0, jsonBytes.length, jsonBytes);
-
-      // Set the actual length
-      setBufferLen(buffer.ptr, jsonBytes.length, buffer.cap);
-
-      // Generate unique token for this async operation
-      final token = _nextToken++;
-      final completer = Completer<Map<String, dynamic>>();
-      _completers[token] = completer;
-
-      // Execute async - returns immediately, result comes via callback
-      final success = executeRequestBinaryAsync(
-        buffer.ptr,
-        jsonBytes.length,
-        buffer.cap,
-        token,
-      );
-
-      if (!success) {
-        _completers.remove(token);
-        throw Exception('Failed to send async request to Rust');
-      }
-
-      // Buffer ownership transferred to Rust, don't free it here
-      // Rust will free it after processing
-      return await completer.future;
-    } catch (e) {
-      // Only free buffer if we failed before transferring ownership
-      freeBufferWithCapacity(buffer.ptr, 0, buffer.cap);
-      rethrow;
-    }
-  }
-
-  /// Ultra-fast batch request using Rust's async worker (zero-copy)
-  @pragma('vm:prefer-inline')
-  Future<List<Map<String, dynamic>>> requestBatch(List<Map<String, dynamic>> payloads) async {
-    await init();
-
-    final jsonStr = jsonEncode(payloads);
-    final jsonBytes = utf8.encode(jsonStr);
-
-    final buffer = allocateRequestBuffer(jsonBytes.length);
-    if (buffer.ptr == nullptr) {
-      throw Exception('Failed to allocate buffer');
-    }
-
-    try {
-      final nativeList = buffer.ptr.asTypedList(buffer.cap);
-      nativeList.setRange(0, jsonBytes.length, jsonBytes);
-
-      // Set the actual length
-      setBufferLen(buffer.ptr, jsonBytes.length, buffer.cap);
-
-      final token = _nextToken++;
-      final completer = Completer<List<Map<String, dynamic>>>();
-      _completers[token] = completer;
-
-      final success = executeRequestsBatchBinaryAsync(
-        buffer.ptr,
-        jsonBytes.length,
-        buffer.cap,
-        token,
-      );
-
-      if (!success) {
-        _completers.remove(token);
-        throw Exception('Failed to send async batch request to Rust');
-      }
-
-      return await completer.future;
-    } catch (e) {
-      freeBufferWithCapacity(buffer.ptr, 0, buffer.cap);
-      rethrow;
-    }
-  }
-
-  /// Synchronous fallback for compatibility (uses Future but blocks in Rust)
-  @pragma('vm:prefer-inline')
-  Future<Map<String, dynamic>> requestSync(Map<String, dynamic> payload) async {
-    await init();
-
-    final jsonStr = jsonEncode(payload);
-    final jsonBytes = utf8.encode(jsonStr);
-
-    // Allocate temporary buffer for synchronous call
-    final ptr = malloc<Uint8>(jsonBytes.length);
-    try {
-      ptr.asTypedList(jsonBytes.length).setAll(0, jsonBytes);
-      final buffer = executeRequestBinary(ptr, jsonBytes.length);
-
-      if (buffer.ptr == nullptr) {
-        throw Exception('Null response from Rust');
-      }
-
-      try {
-        final resultBytes = buffer.ptr.asTypedList(buffer.len);
-        final resultJson = utf8.decode(resultBytes);
-        return jsonDecode(resultJson) as Map<String, dynamic>;
-      } finally {
-        freeBuffer(buffer.ptr, buffer.len);
-      }
-    } finally {
-      malloc.free(ptr);
-    }
-  }
-
-  /// Synchronous batch fallback for compatibility
-  @pragma('vm:prefer-inline')
-  Future<List<Map<String, dynamic>>> requestBatchSync(List<Map<String, dynamic>> payloads) async {
-    await init();
-
-    final jsonStr = jsonEncode(payloads);
-    final jsonBytes = utf8.encode(jsonStr);
-
-    final ptr = malloc<Uint8>(jsonBytes.length);
-    try {
-      ptr.asTypedList(jsonBytes.length).setAll(0, jsonBytes);
-      final buffer = executeRequestsBatchBinary(ptr, jsonBytes.length);
-
-      if (buffer.ptr == nullptr) {
-        throw Exception('Null response from Rust');
-      }
-
-      try {
-        final resultBytes = buffer.ptr.asTypedList(buffer.len);
-        final resultJson = utf8.decode(resultBytes);
-        return (jsonDecode(resultJson) as List).cast<Map<String, dynamic>>();
-      } finally {
-        freeBuffer(buffer.ptr, buffer.len);
-      }
-    } finally {
-      malloc.free(ptr);
-    }
-  }
-
-  // HTTP helper methods - all async now
-  @pragma('vm:prefer-inline')
-  Future<Map<String, dynamic>> get(String url, {Map<String, dynamic>? headers}) {
-    return request(_createCompleteRequest(url, 'GET', headers));
-  }
-
-  @pragma('vm:prefer-inline')
-  Future<Map<String, dynamic>> post(String url, {Map<String, dynamic>? headers, dynamic body}) {
-    final req = _createCompleteRequest(url, 'POST', headers);
-    if (body != null) req['body'] = body;
-    return request(req);
-  }
-
-  @pragma('vm:prefer-inline')
-  Future<Map<String, dynamic>> put(String url, {Map<String, dynamic>? headers, dynamic body}) {
-    final req = _createCompleteRequest(url, 'PUT', headers);
-    if (body != null) req['body'] = body;
-    return request(req);
-  }
-
-  @pragma('vm:prefer-inline')
-  Future<Map<String, dynamic>> patch(String url, {Map<String, dynamic>? headers, dynamic body}) {
-    final req = _createCompleteRequest(url, 'PATCH', headers);
-    if (body != null) req['body'] = body;
-    return request(req);
-  }
-
-  @pragma('vm:prefer-inline')
-  Future<Map<String, dynamic>> delete(String url, {Map<String, dynamic>? headers}) {
-    return request(_createCompleteRequest(url, 'DELETE', headers));
-  }
-
-  @pragma('vm:prefer-inline')
-  Map<String, dynamic> _createCompleteRequest(String url, String method, Map<String, dynamic>? headers) {
-    return <String, dynamic>{
-      'url': url,
-      'method': method,
-      'headers': headers ?? <String, String>{},
-      'body': null,
-      'query_params': <String, String>{},
-      'timeout_ms': 30000,
-      'follow_redirects': true,
-      'max_redirects': 5,
-      'connect_timeout_ms': 15000,
-      'read_timeout_ms': 30000,
-      'write_timeout_ms': 30000,
-      'auto_referer': true,
-      'decompress': true,
-      'http3_only': false,
-    };
-  }
-
-  /// Clean up resources
-  Future<void> shutdown() async {
-    // Stop polling
-    _pollTimer?.cancel();
-    _pollTimer = null;
-
-    // Complete all pending requests with error
-    _completers.forEach((token, completer) {
-      if (!completer.isCompleted) {
-        completer.completeError(Exception('Client shutdown'));
-      }
-    });
-    _completers.clear();
-
-    shutdownHttpClient();
-    _initialized = false;
-  }
-
-  // Get pending request count for debugging
-  int get pendingRequests => _completers.length;
-
-  // Get pending completions count from Rust
-  int get pendingCompletions => pendingCompletionsCount();
-}
-
-// FFI function signature for the completion callback
-typedef CompletionCallback = Void Function(
-    Uint64 token,
-    Pointer<Uint8> ptr,
-    Uint64 len,
+  /// Initialize cache with configuration
+  static Future<void> initCache({
+    required String cacheDir,
+    required int memoryMb,
+    required int diskMb,
+  }) async {
+    await _binding.initCache(
+      cacheDir: cacheDir,
+      memoryMb: memoryMb,
+      diskMb: diskMb,
     );
+  }
+
+  /// Clear all cached images
+  static Future<void> clearCache() async {
+    await _binding.clearCache();
+  }
+
+  /// Get current cache statistics
+  static Future<generated.CacheStats> getCacheStats() async {
+    return await _binding.getCacheStats();
+  }
+
+  // ============================================================
+  // Image Loading from URL
+  // ============================================================
+
+  /// Load image from URL with optional configuration
+  static Future<ImageData> loadFromUrl({
+    required String url,
+    int? targetWidth,
+    int? targetHeight,
+    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
+    generated.BoxFit fit = generated.BoxFit.contain,
+    generated.CachePolicy cachePolicy = generated.CachePolicy.memoryFirst,
+    generated.ImagePriority priority = generated.ImagePriority.normal,
+    List<(String, String)> headers = const [],
+    int timeoutSecs = 30,
+    int retryCount = 3,
+  }) async {
+    final config = LoadConfig(
+      targetWidth: targetWidth,
+      targetHeight: targetHeight,
+      quality: quality,
+      fit: fit,
+      cachePolicy: cachePolicy,
+      priority: priority,
+      headers: headers,
+      timeoutSecsInt: timeoutSecs,
+      retryCount: retryCount,
+    );
+
+    return await _binding.loadImage(url: url, config: config);
+  }
+
+  /// Load thumbnail from URL with automatic sizing
+  static Future<ImageData> loadThumbnail({
+    required String url,
+    int maxDimension = 256,
+    generated.DecodeQuality quality = generated.DecodeQuality.fast,
+  }) async {
+    return await loadFromUrl(
+      url: url,
+      targetWidth: maxDimension,
+      targetHeight: maxDimension,
+      quality: quality,
+      fit: generated.BoxFit.cover,
+    );
+  }
+
+  /// Prefetch image (download and cache without returning data)
+  static Future<void> prefetch({
+    required String url,
+    LoadConfig? config,
+  }) async {
+    final urls = [url];
+    await _binding.prefetchImages(urls: urls, config: config);
+  }
+
+  /// Prefetch multiple images in batch
+  static Future<List<String?>> prefetchBatch({
+    required List<String> urls,
+    LoadConfig? config,
+  }) async {
+    return await _binding.prefetchImages(urls: urls, config: config);
+  }
+
+  /// Load multiple images in batch
+  static Future<List<ImageLoadResult>> loadBatch({
+    required List<String> urls,
+    LoadConfig? config,
+  }) async {
+    return await _binding.loadBatch(urls: urls, config: config);
+  }
+
+  // ============================================================
+  // Image Loading from Bytes
+  // ============================================================
+
+  /// Load image from bytes with automatic format detection
+  static ImageData loadFromBytes({
+    required Uint8List bytes,
+  }) {
+    return _binding.decodeImage(bytes: bytes);
+  }
+
+  /// Load image from bytes with specific format
+  static ImageData decode({
+    required Uint8List bytes,
+  }) {
+    return _binding.decodeImage(bytes: bytes);
+  }
+
+  /// Create thumbnail from bytes
+  static ImageData createThumbnail({
+    required Uint8List bytes,
+    int maxDimension = 256,
+    generated.DecodeQuality quality = generated.DecodeQuality.fast,
+  }) {
+    final image = loadFromBytes(bytes: bytes);
+    return image.transform(
+      width: maxDimension,
+      height: maxDimension,
+      fit: generated.BoxFit.cover,
+      quality: quality,
+    );
+  }
+
+  // ============================================================
+  // Format Detection
+  // ============================================================
+
+  /// Detect image format from bytes
+  static generated.ImageFormat detectFormat(Uint8List bytes) {
+    return _binding.detectFormat(bytes: bytes);
+  }
+
+  /// Check if bytes represent a valid image
+  static bool isValidImage(Uint8List bytes) {
+    final format = detectFormat(bytes);
+    return format != generated.ImageFormat.unknown;
+  }
+
+  // ============================================================
+  // Image Processing
+  // ============================================================
+
+  /// Resize image to exact dimensions
+  static ImageData resize({
+    required ImageData image,
+    required int width,
+    required int height,
+    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
+  }) {
+    return _binding.resizeImage(
+      img: image,
+      targetWidth: width,
+      targetHeight: height,
+      quality: quality,
+    );
+  }
+
+  /// Apply transform with BoxFit
+  static ImageData transform({
+    required ImageData image,
+    int? width,
+    int? height,
+    generated.BoxFit fit = generated.BoxFit.contain,
+    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
+  }) {
+    return _binding.applyTransform(
+      img: image,
+      targetWidth: width,
+      targetHeight: height,
+      fit: fit,
+      quality: quality,
+    );
+  }
+
+  /// Resize to fit within maximum dimensions while preserving aspect ratio
+  static ImageData fitWithin({
+    required ImageData image,
+    required int maxWidth,
+    required int maxHeight,
+    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
+  }) {
+    return transform(
+      image: image,
+      width: maxWidth,
+      height: maxHeight,
+      fit: generated.BoxFit.contain,
+      quality: quality,
+    );
+  }
+
+  /// Resize to cover dimensions (may crop)
+  static ImageData cover({
+    required ImageData image,
+    required int width,
+    required int height,
+    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
+  }) {
+    return transform(
+      image: image,
+      width: width,
+      height: height,
+      fit: generated.BoxFit.cover,
+      quality: quality,
+    );
+  }
+
+  // ============================================================
+  // Encoding
+  // ============================================================
+
+  /// Encode image to JPEG format
+  static Uint8List encodeJpeg({
+    required ImageData image,
+    int quality = 85,
+  }) {
+    return _binding.encodeJpeg(data: image, quality: quality);
+  }
+
+  /// Encode image to PNG format
+  static Uint8List encodePng({
+    required ImageData image,
+  }) {
+    return _binding.encodePng(data: image);
+  }
+
+  /// Encode image to WebP format
+  static Uint8List encodeWebp({
+    required ImageData image,
+    int quality = 85,
+  }) {
+    return _binding.encodeWebp(data: image, quality: quality);
+  }
+
+  // ============================================================
+  // Utilities
+  // ============================================================
+
+  /// Get image dimensions without full decoding
+  static (int width, int height) getDimensions(Uint8List bytes) {
+    return _binding.getImageDimensions(bytes: bytes);
+  }
+
+  /// Calculate memory size needed for image
+  static int calculateMemorySize({
+    required int width,
+    required int height,
+  }) {
+    final size = _binding.calculateMemorySize(width: width, height: height);
+    return size.toInt();
+  }
+
+  /// Format memory size in human-readable format
+  static String formatMemorySize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(2)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+  }
+
+  // ============================================================
+  // Convenience Workflows
+  // ============================================================
+
+  /// Complete workflow: Load from URL, resize, and encode
+  static Future<Uint8List> processFromUrl({
+    required String url,
+    required int targetWidth,
+    required int targetHeight,
+    generated.BoxFit fit = generated.BoxFit.contain,
+    String format = 'jpeg',
+    int quality = 85,
+  }) async {
+    final image = await loadFromUrl(
+      url: url,
+      targetWidth: targetWidth,
+      targetHeight: targetHeight,
+      fit: fit,
+    );
+
+    switch (format.toLowerCase()) {
+      case 'jpeg':
+      case 'jpg':
+        return encodeJpeg(image: image, quality: quality);
+      case 'png':
+        return encodePng(image: image);
+      case 'webp':
+        return encodeWebp(image: image, quality: quality);
+      default:
+        throw ArgumentError('Unsupported format: $format');
+    }
+  }
+
+  /// Complete workflow: Load from bytes, resize, and encode
+  static Uint8List processFromBytes({
+    required Uint8List bytes,
+    int? targetWidth,
+    int? targetHeight,
+    generated.BoxFit fit = generated.BoxFit.contain,
+    String format = 'jpeg',
+    int quality = 85,
+  }) {
+    var image = loadFromBytes(bytes: bytes);
+
+    if (targetWidth != null || targetHeight != null) {
+      image = transform(
+        image: image,
+        width: targetWidth,
+        height: targetHeight,
+        fit: fit,
+      );
+    }
+
+    switch (format.toLowerCase()) {
+      case 'jpeg':
+      case 'jpg':
+        return encodeJpeg(image: image, quality: quality);
+      case 'png':
+        return encodePng(image: image);
+      case 'webp':
+        return encodeWebp(image: image, quality: quality);
+      default:
+        throw ArgumentError('Unsupported format: $format');
+    }
+  }
+
+  /// Optimize image (decode, resize to reasonable size, re-encode)
+  static Uint8List optimize({
+    required Uint8List bytes,
+    int maxDimension = 1920,
+    String outputFormat = 'jpeg',
+    int quality = 85,
+  }) {
+    final image = loadFromBytes(bytes: bytes);
+
+    // Only resize if larger than max
+    ImageData optimized = image;
+    if (image.width > maxDimension || image.height > maxDimension) {
+      optimized = fitWithin(
+        image: image,
+        maxWidth: maxDimension,
+        maxHeight: maxDimension,
+      );
+    }
+
+    switch (outputFormat.toLowerCase()) {
+      case 'jpeg':
+      case 'jpg':
+        return encodeJpeg(image: optimized, quality: quality);
+      case 'png':
+        return encodePng(image: optimized);
+      case 'webp':
+        return encodeWebp(image: optimized, quality: quality);
+      default:
+        throw ArgumentError('Unsupported format: $outputFormat');
+    }
+  }
+}

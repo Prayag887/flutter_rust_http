@@ -1,4 +1,16 @@
 include: package:flutter_lints/flutter.yaml
 
-# Additional information about this file can be found at
-# https://dart.dev/guides/language/analysis-options
+analyzer:
+  language:
+    strict-casts: true
+    strict-raw-types: true
+    # Enable Dart 3.0+ features
+    strict-inference: true
+
+    enable-experiment:
+      - inline-class
+      - records
+
+linter:
+  rules:
+  # Add any custom rules here

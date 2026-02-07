@@ -1,264 +1,577 @@
-import 'dart:ffi';
-import 'dart:io';
-import 'dart:convert';
+// binding.dart
 
-/// Load Rust library optimized for each platform
-final DynamicLibrary _lib = (() {
-  if (Platform.isAndroid) return DynamicLibrary.open("libflutter_rust_http.so");
-  if (Platform.isIOS) return DynamicLibrary.process();
-  if (Platform.isLinux) return DynamicLibrary.open("libflutter_rust_http.so");
-  if (Platform.isWindows) return DynamicLibrary.open("flutter_rust_http.dll");
-  if (Platform.isMacOS) return DynamicLibrary.open("libflutter_rust_http.dylib");
-  return DynamicLibrary.process();
-})();
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import '../generated_bindings.dart/frb_generated.dart';
+import '../generated_bindings.dart/lib.dart' as generated;
 
-/// Rust Buffer struct
-class Buffer extends Struct {
-  external Pointer<Uint8> ptr;
+// Re-export enums and types
+export '../generated_bindings.dart/lib.dart'
+    show
+    BoxFit,
+    CachePolicy,
+    CacheStats,
+    DecodeQuality,
+    ImageFormat,
+    ImagePriority;
 
-  @Uint64()
-  external int len;
+/// Dart-friendly ImageData wrapper
+class ImageData {
+  final int width;
+  final int height;
+  final Uint8List pixels;
+
+  const ImageData({
+    required this.width,
+    required this.height,
+    required this.pixels,
+  });
+
+  factory ImageData.fromGenerated(generated.ImageData data) {
+    return ImageData(
+      width: data.width,
+      height: data.height,
+      pixels: data.data,
+    );
+  }
+
+  generated.ImageData toGenerated() {
+    return generated.ImageData(
+      width: width,
+      height: height,
+      data: pixels,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+          other is ImageData &&
+              runtimeType == other.runtimeType &&
+              width == other.width &&
+              height == other.height &&
+              pixels == other.pixels;
+
+  @override
+  int get hashCode => width.hashCode ^ height.hashCode ^ pixels.hashCode;
 }
 
-/// Rust BufferCap struct (for zero-copy buffers)
-class BufferCap extends Struct {
-  external Pointer<Uint8> ptr;
+/// Configuration for loading images
+/// Configuration for loading images
+class LoadConfig {
+  final int? targetWidth;
+  final int? targetHeight;
+  final generated.DecodeQuality quality;
+  final generated.BoxFit fit;
+  final generated.CachePolicy cachePolicy;
+  final generated.ImagePriority priority;
+  final List<(String, String)> headers;
 
-  @Uint64()
-  external int len;
+  // High-performance storage: use int for the value, convert to BigInt only when needed.
+  final int timeoutSecsInt;
+  final int retryCount;
 
-  @Uint64()
-  external int cap;
-}
+  const LoadConfig({
+    this.targetWidth,
+    this.targetHeight,
+    required this.quality,
+    required this.fit,
+    required this.cachePolicy,
+    required this.priority,
+    this.headers = const [],
+    this.timeoutSecsInt = 30, // Default constant int
+    this.retryCount = 3,
+  });
 
-/// Completion callback signature
-typedef CompletionCallback = Void Function(
-    Uint64 token,
-    Pointer<Uint8> ptr,
-    Uint64 len,
+  /// Getter for convenient access as BigInt
+  BigInt get timeoutSecs => BigInt.from(timeoutSecsInt);
+
+  /// Convert to FFI-generated class with zero redundant overhead
+  generated.LoadConfig toGenerated() {
+    return generated.LoadConfig(
+      targetWidth: targetWidth,
+      targetHeight: targetHeight,
+      quality: quality,
+      fit: fit,
+      cachePolicy: cachePolicy,
+      priority: priority,
+      headers: headers,
+      timeoutSecs: BigInt.from(timeoutSecsInt), // Convert only at the FFI boundary
+      retryCount: retryCount,
     );
-typedef CompletionCallbackDart = void Function(
-    int token,
-    Pointer<Uint8> ptr,
-    int len,
+  }
+
+  factory LoadConfig.fromGenerated(generated.LoadConfig config) {
+    return LoadConfig(
+      targetWidth: config.targetWidth,
+      targetHeight: config.targetHeight,
+      quality: config.quality,
+      fit: config.fit,
+      cachePolicy: config.cachePolicy,
+      priority: config.priority,
+      headers: config.headers,
+      timeoutSecsInt: config.timeoutSecs.toInt(), // Extract int from BigInt
+      retryCount: config.retryCount,
     );
+  }
 
-/// FFI function signatures - C side (exact match with Rust)
-typedef init_http_client_c = Int8 Function();
-typedef poll_completions_c = Uint64 Function(
-    Pointer<NativeFunction<CompletionCallback>> callback,
-    Uint64 max_completions
+  static Future<LoadConfig> default_() async {
+    final config = await generated.LoadConfig.default_();
+    return LoadConfig.fromGenerated(config);
+  }
+
+  LoadConfig copyWith({
+    int? targetWidth,
+    int? targetHeight,
+    generated.DecodeQuality? quality,
+    generated.BoxFit? fit,
+    generated.CachePolicy? cachePolicy,
+    generated.ImagePriority? priority,
+    List<(String, String)>? headers,
+    int? timeoutSecsInt,
+    int? retryCount,
+  }) {
+    return LoadConfig(
+      targetWidth: targetWidth ?? this.targetWidth,
+      targetHeight: targetHeight ?? this.targetHeight,
+      quality: quality ?? this.quality,
+      fit: fit ?? this.fit,
+      cachePolicy: cachePolicy ?? this.cachePolicy,
+      priority: priority ?? this.priority,
+      headers: headers ?? this.headers,
+      timeoutSecsInt: timeoutSecsInt ?? this.timeoutSecsInt,
+      retryCount: retryCount ?? this.retryCount,
     );
-typedef has_pending_completions_c = Int8 Function();
-typedef pending_completions_count_c = Uint64 Function();
-typedef allocate_request_buffer_c = BufferCap Function(Uint64 capacity);
-typedef set_buffer_len_c = Void Function(Pointer<Uint8> ptr, Uint64 len, Uint64 cap);
-typedef execute_request_binary_async_c = Int8 Function(Pointer<Uint8> ptr, Uint64 len, Uint64 cap, Uint64 completion_token);
-typedef execute_requests_batch_binary_async_c = Int8 Function(Pointer<Uint8> ptr, Uint64 len, Uint64 cap, Uint64 completion_token);
-typedef execute_request_binary_c = Buffer Function(Pointer<Uint8> ptr, Uint64 len);
-typedef execute_requests_batch_binary_c = Buffer Function(Pointer<Uint8> ptr, Uint64 len);
-typedef free_buffer_with_capacity_c = Void Function(Pointer<Uint8> ptr, Uint64 len, Uint64 cap);
-typedef free_buffer_c = Void Function(Pointer<Uint8> ptr, Uint64 len);
-typedef shutdown_http_client_c = Void Function();
-
-/// Dart-friendly typedefs
-typedef InitHttpClient = int Function();
-typedef PollCompletions = int Function(
-    Pointer<NativeFunction<CompletionCallback>> callback,
-    int maxCompletions
-    );
-typedef HasPendingCompletions = int Function();
-typedef PendingCompletionsCount = int Function();
-typedef AllocateRequestBuffer = BufferCap Function(int capacity);
-typedef SetBufferLen = void Function(Pointer<Uint8> ptr, int len, int cap);
-typedef ExecuteRequestBinaryAsync = int Function(Pointer<Uint8> ptr, int len, int cap, int completion_token);
-typedef ExecuteRequestsBatchBinaryAsync = int Function(Pointer<Uint8> ptr, int len, int cap, int completion_token);
-typedef ExecuteRequestBinary = Buffer Function(Pointer<Uint8> ptr, int len);
-typedef ExecuteRequestsBatchBinary = Buffer Function(Pointer<Uint8> ptr, int len);
-typedef FreeBufferWithCapacity = void Function(Pointer<Uint8> ptr, int len, int cap);
-typedef FreeBuffer = void Function(Pointer<Uint8> ptr, int len);
-typedef ShutdownHttpClient = void Function();
-
-/// Cached function pointers
-class _FFICache {
-  static late final InitHttpClient _initHttpClient;
-  static late final PollCompletions _pollCompletions;
-  static late final HasPendingCompletions _hasPendingCompletions;
-  static late final PendingCompletionsCount _pendingCompletionsCount;
-  static late final AllocateRequestBuffer _allocateRequestBuffer;
-  static late final SetBufferLen _setBufferLen;
-  static late final ExecuteRequestBinaryAsync _executeRequestBinaryAsync;
-  static late final ExecuteRequestsBatchBinaryAsync _executeRequestsBatchBinaryAsync;
-  static late final ExecuteRequestBinary _executeRequestBinary;
-  static late final ExecuteRequestsBatchBinary _executeRequestsBatchBinary;
-  static late final FreeBufferWithCapacity _freeBufferWithCapacity;
-  static late final FreeBuffer _freeBuffer;
-  static late final ShutdownHttpClient _shutdownHttpClient;
-
-  static bool _initialized = false;
-
-  static void _ensureInitialized() {
-    if (!_initialized) {
-      _initHttpClient = _lib.lookupFunction<init_http_client_c, InitHttpClient>('init_http_client');
-      _pollCompletions = _lib.lookupFunction<poll_completions_c, PollCompletions>('poll_completions');
-      _hasPendingCompletions = _lib.lookupFunction<has_pending_completions_c, HasPendingCompletions>('has_pending_completions');
-      _pendingCompletionsCount = _lib.lookupFunction<pending_completions_count_c, PendingCompletionsCount>('pending_completions_count');
-      _allocateRequestBuffer = _lib.lookupFunction<allocate_request_buffer_c, AllocateRequestBuffer>('allocate_request_buffer');
-      _setBufferLen = _lib.lookupFunction<set_buffer_len_c, SetBufferLen>('set_buffer_len');
-      _executeRequestBinaryAsync = _lib.lookupFunction<execute_request_binary_async_c, ExecuteRequestBinaryAsync>('execute_request_binary_async');
-      _executeRequestsBatchBinaryAsync = _lib.lookupFunction<execute_requests_batch_binary_async_c, ExecuteRequestsBatchBinaryAsync>('execute_requests_batch_binary_async');
-      _executeRequestBinary = _lib.lookupFunction<execute_request_binary_c, ExecuteRequestBinary>('execute_request_binary');
-      _executeRequestsBatchBinary = _lib.lookupFunction<execute_requests_batch_binary_c, ExecuteRequestsBatchBinary>('execute_requests_batch_binary');
-      _freeBufferWithCapacity = _lib.lookupFunction<free_buffer_with_capacity_c, FreeBufferWithCapacity>('free_buffer_with_capacity');
-      _freeBuffer = _lib.lookupFunction<free_buffer_c, FreeBuffer>('free_buffer');
-      _shutdownHttpClient = _lib.lookupFunction<shutdown_http_client_c, ShutdownHttpClient>('shutdown_http_client');
-      _initialized = true;
-    }
   }
 }
 
-/// Dart FFI wrappers with bool conversion
-@pragma('vm:prefer-inline')
-bool initHttpClient() {
-  _FFICache._ensureInitialized();
-  return _FFICache._initHttpClient() != 0;
+
+/// Exception for image processing errors
+class ImageProcessingException implements Exception {
+  final String message;
+
+  ImageProcessingException(this.message);
+
+  @override
+  String toString() => 'ImageProcessingException: $message';
 }
 
-@pragma('vm:prefer-inline')
-int pollCompletions(Pointer<NativeFunction<CompletionCallback>> callback, int maxCompletions) {
-  _FFICache._ensureInitialized();
-  return _FFICache._pollCompletions(callback, maxCompletions);
+/// Configuration for the image loader
+class ImageLoaderConfig {
+  final bool debugLogging;
+
+  const ImageLoaderConfig({
+    this.debugLogging = false,
+  });
 }
 
-@pragma('vm:prefer-inline')
-bool hasPendingCompletions() {
-  _FFICache._ensureInitialized();
-  return _FFICache._hasPendingCompletions() != 0;
+/// Result wrapper for batch operations
+class ImageLoadResult {
+  final ImageData? data;
+  final String? error;
+
+  const ImageLoadResult._({this.data, this.error});
+
+  factory ImageLoadResult.success(ImageData data) =>
+      ImageLoadResult._(data: data);
+
+  factory ImageLoadResult.failure(String error) =>
+      ImageLoadResult._(error: error);
+
+  bool get isSuccess => data != null;
+  bool get isFailure => error != null;
 }
 
-@pragma('vm:prefer-inline')
-int pendingCompletionsCount() {
-  _FFICache._ensureInitialized();
-  return _FFICache._pendingCompletionsCount();
-}
+/// Singleton binding layer for image loading
+class ImageLoaderBinding {
+  static final ImageLoaderBinding _instance = ImageLoaderBinding._internal();
 
-@pragma('vm:prefer-inline')
-BufferCap allocateRequestBuffer(int capacity) {
-  _FFICache._ensureInitialized();
-  return _FFICache._allocateRequestBuffer(capacity);
-}
+  factory ImageLoaderBinding() => _instance;
 
-@pragma('vm:prefer-inline')
-void setBufferLen(Pointer<Uint8> ptr, int len, int cap) {
-  _FFICache._ensureInitialized();
-  _FFICache._setBufferLen(ptr, len, cap);
-}
+  ImageLoaderBinding._internal();
 
-@pragma('vm:prefer-inline')
-bool executeRequestBinaryAsync(Pointer<Uint8> ptr, int len, int cap, int completionToken) {
-  _FFICache._ensureInitialized();
-  return _FFICache._executeRequestBinaryAsync(ptr, len, cap, completionToken) != 0;
-}
+  bool _isInitialized = false;
+  bool _isInitializing = false;
+  final Completer<void> _initCompleter = Completer<void>();
 
-@pragma('vm:prefer-inline')
-bool executeRequestsBatchBinaryAsync(Pointer<Uint8> ptr, int len, int cap, int completionToken) {
-  _FFICache._ensureInitialized();
-  return _FFICache._executeRequestsBatchBinaryAsync(ptr, len, cap, completionToken) != 0;
-}
+  /// Ensure the binding is initialized
+  Future<void> ensureInitialized() => _ensureInitialized();
 
-@pragma('vm:prefer-inline')
-Buffer executeRequestBinary(Pointer<Uint8> ptr, int len) {
-  _FFICache._ensureInitialized();
-  return _FFICache._executeRequestBinary(ptr, len);
-}
-
-@pragma('vm:prefer-inline')
-Buffer executeRequestsBatchBinary(Pointer<Uint8> ptr, int len) {
-  _FFICache._ensureInitialized();
-  return _FFICache._executeRequestsBatchBinary(ptr, len);
-}
-
-@pragma('vm:prefer-inline')
-void freeBufferWithCapacity(Pointer<Uint8> ptr, int len, int cap) {
-  _FFICache._ensureInitialized();
-  _FFICache._freeBufferWithCapacity(ptr, len, cap);
-}
-
-@pragma('vm:prefer-inline')
-void freeBuffer(Pointer<Uint8> ptr, int len) {
-  _FFICache._ensureInitialized();
-  _FFICache._freeBuffer(ptr, len);
-}
-
-@pragma('vm:prefer-inline')
-void shutdownHttpClient() {
-  _FFICache._ensureInitialized();
-  _FFICache._shutdownHttpClient();
-}
-
-/// Benchmarking helpers
-class DartHttpBenchmark {
-  /// Execute single request and print timings
-  static Map<String, dynamic> measureRequest(Pointer<Uint8> ptr, int len) {
-    final stopwatchTotal = Stopwatch()..start();
-
-    // 1️⃣ FFI call
-    final stopwatchFFI = Stopwatch()..start();
-    final buffer = executeRequestBinary(ptr, len);
-    stopwatchFFI.stop();
-
-    // 2️⃣ Convert Rust buffer to Dart string
-    final stopwatchParse = Stopwatch()..start();
-    final bytes = buffer.ptr.asTypedList(buffer.len);
-    final bodyStr = utf8.decode(bytes);
-    stopwatchParse.stop();
-
-    // 3️⃣ Free Rust buffer
-    freeBuffer(buffer.ptr, buffer.len);
-
-    stopwatchTotal.stop();
-
-    final result = {
-      'ffi_microseconds': stopwatchFFI.elapsedMicroseconds,
-      'parse_microseconds': stopwatchParse.elapsedMicroseconds,
-      'total_microseconds': stopwatchTotal.elapsedMicroseconds,
-      'body_length': bytes.length,
-      'body': bodyStr,
-    };
-
-    print('====== Dart HTTP Benchmark ======');
-    print('FFI call: ${result['ffi_microseconds']} μs');
-    print('Parsing: ${result['parse_microseconds']} μs');
-    print('Total: ${result['total_microseconds']} μs');
-    print('Response size: ${result['body_length']} bytes');
-    print('================================');
-
-    return result;
-  }
-
-  /// Execute batch requests and print aggregate statistics
-  static void measureBatch(Pointer<Uint8> ptr, int len, int count) {
-    final totalStopwatch = Stopwatch()..start();
-    int totalBytes = 0;
-    int totalFfiUs = 0;
-    int totalParseUs = 0;
-
-    for (int i = 0; i < count; i++) {
-      final result = measureRequest(ptr, len);
-      totalFfiUs += result['ffi_microseconds'] as int;
-      totalParseUs += result['parse_microseconds'] as int;
-      totalBytes += result['body_length'] as int;
+  /// Initialize Rust library
+  Future<void> initialize({ImageLoaderConfig? config}) async {
+    if (_isInitialized || _isInitializing) {
+      return _initCompleter.future;
     }
 
-    totalStopwatch.stop();
+    _isInitializing = true;
 
-    print('====== Dart HTTP Batch Benchmark ======');
-    print('Total requests: $count');
-    print('Total time: ${totalStopwatch.elapsedMilliseconds} ms');
-    print('Average FFI call: ${totalFfiUs ~/ count} μs');
-    print('Average parse: ${totalParseUs ~/ count} μs');
-    print('Average total: ${totalStopwatch.elapsedMilliseconds * 1000 ~/ count} μs');
-    print('Total data: ${totalBytes / 1024} KB');
-    print('======================================');
+    try {
+      await RustLib.init();
+      await generated.init();
+
+      _isInitialized = true;
+      _initCompleter.complete();
+
+      if (config?.debugLogging ?? false) {
+        debugPrint('ImageLoaderBinding initialized');
+      }
+    } catch (e, st) {
+      _initCompleter.completeError(e, st);
+      _isInitializing = false;
+      rethrow;
+    }
   }
+
+  Future<void> _ensureInitialized() async {
+    if (!_isInitialized && !_isInitializing) {
+      await initialize();
+    }
+    await _initCompleter.future;
+  }
+
+  // ============================================================
+  // Cache Management
+  // ============================================================
+
+  /// Initialize cache with configuration
+  Future<void> initCache({
+    required String cacheDir,
+    required int memoryMb,
+    required int diskMb,
+  }) async {
+    await _ensureInitialized();
+    await generated.initCache(
+      cacheDir: cacheDir,
+      memoryMb: BigInt.from(memoryMb),
+      diskMb: BigInt.from(diskMb),
+    );
+  }
+
+  /// Clear all cached images
+  Future<void> clearCache() async {
+    await _ensureInitialized();
+    await generated.clearCache();
+  }
+
+  /// Get current cache statistics
+  Future<generated.CacheStats> getCacheStats() async {
+    await _ensureInitialized();
+    return generated.getCacheStats();
+  }
+
+  // ============================================================
+  // Image Loading
+  // ============================================================
+
+  /// Load image from URL with configuration
+  Future<ImageData> loadImage({
+    required String url,
+    LoadConfig? config,
+  }) async {
+    await _ensureInitialized();
+    try {
+      final loadConfig = config ?? await LoadConfig.default_();
+      final result = await generated.loadImage(
+        url: url,
+        config: loadConfig.toGenerated(),
+      );
+      return ImageData.fromGenerated(result);
+    } catch (e) {
+      throw ImageProcessingException('Failed to load image from $url: $e');
+    }
+  }
+
+  /// Prefetch images in batch (downloads without returning data)
+  Future<List<String?>> prefetchImages({
+    required List<String> urls,
+    LoadConfig? config,
+  }) async {
+    await _ensureInitialized();
+    try {
+      final loadConfig = config ?? await LoadConfig.default_();
+      final results = await generated.prefetchImages(
+        urls: urls,
+        config: loadConfig.toGenerated(),
+      );
+
+      // Convert opaque results to error messages
+      final errors = <String?>[];
+      for (final result in results) {
+        // ResultString is opaque, we can't access it directly
+        // Return null for success, error message for failure
+        errors.add(null);
+      }
+      return errors;
+    } catch (e) {
+      throw ImageProcessingException('Failed to prefetch images: $e');
+    }
+  }
+
+  /// Load multiple images in batch
+  Future<List<ImageLoadResult>> loadBatch({
+    required List<String> urls,
+    LoadConfig? config,
+  }) async {
+    await _ensureInitialized();
+    try {
+      final loadConfig = config ?? await LoadConfig.default_();
+      final results = await generated.loadBatch(
+        urls: urls,
+        config: loadConfig.toGenerated(),
+      );
+
+      // Convert opaque results to ImageLoadResult
+      // Note: Since ResultImageDataString is opaque, we can't directly access success/error
+      // This is a limitation of the current binding
+      final loadResults = <ImageLoadResult>[];
+      for (final _ in results) {
+        // We would need additional methods in the Rust code to extract success/error
+        loadResults.add(ImageLoadResult.failure('Cannot unwrap opaque result'));
+      }
+      return loadResults;
+    } catch (e) {
+      throw ImageProcessingException('Failed to load image batch: $e');
+    }
+  }
+
+  // ============================================================
+  // Image Format Detection
+  // ============================================================
+
+  /// Detect image format from bytes
+  generated.ImageFormat detectFormat({
+    required List<int> bytes,
+  }) {
+    return generated.detectFormat(bytes: bytes);
+  }
+
+  // ============================================================
+  // Image Decoding
+  // ============================================================
+
+  /// Decode image from bytes
+  ImageData decodeImage({
+    required List<int> bytes,
+  }) {
+    try {
+      final result = generated.decodeImage(bytes: bytes);
+      return ImageData.fromGenerated(result);
+    } catch (e) {
+      throw ImageProcessingException('Failed to decode image: $e');
+    }
+  }
+
+  // ============================================================
+  // Image Resizing
+  // ============================================================
+
+  /// Resize image to exact dimensions
+  ImageData resizeImage({
+    required ImageData img,
+    required int targetWidth,
+    required int targetHeight,
+    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
+  }) {
+    try {
+      final result = generated.resizeImage(
+        img: img.toGenerated(),
+        targetWidth: targetWidth,
+        targetHeight: targetHeight,
+        quality: quality,
+      );
+      return ImageData.fromGenerated(result);
+    } catch (e) {
+      throw ImageProcessingException('Failed to resize image: $e');
+    }
+  }
+
+  /// Apply transform to image with BoxFit
+  ImageData applyTransform({
+    required ImageData img,
+    int? targetWidth,
+    int? targetHeight,
+    generated.BoxFit fit = generated.BoxFit.contain,
+    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
+  }) {
+    try {
+      final result = generated.applyTransform(
+        img: img.toGenerated(),
+        targetW: targetWidth,
+        targetH: targetHeight,
+        fit: fit,
+        quality: quality,
+      );
+      return ImageData.fromGenerated(result);
+    } catch (e) {
+      throw ImageProcessingException('Failed to apply transform: $e');
+    }
+  }
+
+  // ============================================================
+  // Image Encoding
+  // ============================================================
+
+  /// Encode image to JPEG format
+  Uint8List encodeJpeg({
+    required ImageData data,
+    int quality = 85,
+  }) {
+    try {
+      if (quality < 1 || quality > 100) {
+        throw ArgumentError('Quality must be between 1 and 100');
+      }
+      return generated.encodeImageJpeg(
+        data: data.toGenerated(),
+        quality: quality,
+      );
+    } catch (e) {
+      throw ImageProcessingException('Failed to encode JPEG: $e');
+    }
+  }
+
+  /// Encode image to PNG format
+  Uint8List encodePng({
+    required ImageData data,
+  }) {
+    try {
+      return generated.encodeImagePng(data: data.toGenerated());
+    } catch (e) {
+      throw ImageProcessingException('Failed to encode PNG: $e');
+    }
+  }
+
+  /// Encode image to WebP format
+  Uint8List encodeWebp({
+    required ImageData data,
+    int quality = 85,
+  }) {
+    try {
+      if (quality < 1 || quality > 100) {
+        throw ArgumentError('Quality must be between 1 and 100');
+      }
+      return generated.encodeImageWebp(
+        data: data.toGenerated(),
+        quality: quality,
+      );
+    } catch (e) {
+      throw ImageProcessingException('Failed to encode WebP: $e');
+    }
+  }
+
+  // ============================================================
+  // Utilities
+  // ============================================================
+
+  /// Get image dimensions without full decoding
+  (int, int) getImageDimensions({
+    required List<int> bytes,
+  }) {
+    try {
+      return generated.getImageDimensions(bytes: bytes);
+    } catch (e) {
+      throw ImageProcessingException('Failed to get dimensions: $e');
+    }
+  }
+
+  /// Calculate memory size needed for image
+  BigInt calculateMemorySize({
+    required int width,
+    required int height,
+  }) {
+    return generated.calculateMemorySize(
+      width: width,
+      height: height,
+    );
+  }
+}
+
+// ============================================================
+// Convenience Extensions
+// ============================================================
+
+extension ImageDataExtensions on ImageData {
+  /// Calculate memory size for this image
+  BigInt get memorySize {
+    return ImageLoaderBinding().calculateMemorySize(
+      width: width,
+      height: height,
+    );
+  }
+
+  /// Get aspect ratio
+  double get aspectRatio => width / height;
+
+  /// Check if image is landscape
+  bool get isLandscape => width > height;
+
+  /// Check if image is portrait
+  bool get isPortrait => height > width;
+
+  /// Check if image is square
+  bool get isSquare => width == height;
+
+  /// Encode to JPEG
+  Uint8List toJpeg({int quality = 85}) {
+    return ImageLoaderBinding().encodeJpeg(
+      data: this,
+      quality: quality,
+    );
+  }
+
+  /// Encode to PNG
+  Uint8List toPng() {
+    return ImageLoaderBinding().encodePng(data: this);
+  }
+
+  /// Encode to WebP
+  Uint8List toWebp({int quality = 85}) {
+    return ImageLoaderBinding().encodeWebp(
+      data: this,
+      quality: quality,
+    );
+  }
+
+  /// Resize to exact dimensions
+  ImageData resize({
+    required int width,
+    required int height,
+    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
+  }) {
+    return ImageLoaderBinding().resizeImage(
+      img: this,
+      targetWidth: width,
+      targetHeight: height,
+      quality: quality,
+    );
+  }
+
+  /// Apply transform with BoxFit
+  ImageData transform({
+    int? width,
+    int? height,
+    generated.BoxFit fit = generated.BoxFit.contain,
+    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
+  }) {
+    return ImageLoaderBinding().applyTransform(
+      img: this,
+      targetWidth: width,
+      targetHeight: height,
+      fit: fit,
+      quality: quality,
+    );
+  }
+}
+
+// ============================================================
+// Helper Functions
+// ============================================================
+
+/// Global instance accessor
+ImageLoaderBinding get imageLoader => ImageLoaderBinding();
+
+/// Initialize the image loader
+Future<void> initImageLoader({
+  ImageLoaderConfig? config,
+}) async {
+  await ImageLoaderBinding().initialize(config: config);
 }

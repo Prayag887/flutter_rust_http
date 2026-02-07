@@ -1,23 +1,16 @@
-use std::env;
-use std::path::PathBuf;
-
 fn main() {
-    let crate_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
+    println!("cargo:rerun-if-changed=src/lib.rs");
 
-    let output_path = PathBuf::from(&crate_dir)
-        .join("flutter")
-        .join("lib")
-        .join("src");
+    // Add iOS specific build configurations
+    if std::env::var("TARGET").unwrap().contains("ios") {
+        println!("cargo:rustc-link-arg=-Wl,-dead_strip");
+        println!("cargo:rustc-link-arg=-Wl,-bitcode_bundle");
+        println!("cargo:rustc-link-arg=-Wl,-ios_version_min,11.0");
+    }
 
-    cbindgen::Builder::new()
-        .with_crate(crate_dir)
-        .with_language(cbindgen::Language::C)
-        .generate()
-        .expect("Unable to generate bindings")
-        .write_to_file(output_path.join("bindings.h"));
-
-    // Only link to external libraries if needed
-    if env::var("TARGET").unwrap().contains("android") {
-        println!("cargo:rustc-link-lib=dylib=log");
+    // Add Android specific build configurations
+    if std::env::var("TARGET").unwrap().contains("android") {
+        println!("cargo:rustc-link-lib=log");
+        println!("cargo:rustc-link-lib=android");
     }
 }

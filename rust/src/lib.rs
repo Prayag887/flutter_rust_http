@@ -1,397 +1,662 @@
-use mimalloc::MiMalloc;
-use once_cell::sync::Lazy;
-use futures_util::stream::StreamExt;
+mod frb_generated; /* AUTO INJECTED BY flutter_rust_bridge. */
+
 use std::sync::Arc;
-use tokio::runtime::Runtime;
+use std::path::PathBuf;
+use std::num::NonZeroUsize;
+use parking_lot::RwLock;
+use sha2::{Sha256, Digest};
+use fast_image_resize::images::Image;
 
-use flume::{unbounded, Sender, Receiver};
-use std::thread;
-use parking_lot::Mutex;
-use crossbeam_queue::SegQueue;
-use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
+// ============================================================================
+// CORE TYPES
+// ============================================================================
 
-pub mod http_client;
-pub mod models;
-pub mod client_config;
-pub mod header_utils;
-pub mod method_utils;
-pub mod shared_client;
-
-pub use http_client::HttpClient;
-pub use models::{HttpRequest, HttpResponse};
-
-#[global_allocator]
-static GLOBAL: MiMalloc = MiMalloc;
-
-// ---------- Runtime / client singletons ----------
-static RUNTIME: Lazy<Arc<Runtime>> = Lazy::new(|| {
-    let cpu_count = num_cpus::get();
-    let worker_threads = (cpu_count - 1).max(1);
-
-    Arc::new(
-        tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(worker_threads)
-            .thread_stack_size(2 * 1024 * 1024)
-            .thread_name("http-mobile-fast")
-            .enable_all()
-            .thread_keep_alive(std::time::Duration::from_secs(30))
-            .global_queue_interval(31)
-            .event_interval(61)
-            .max_blocking_threads(16)
-            .build()
-            .expect("Failed to create mobile-fast runtime"),
-    )
-});
-
-static CLIENT: Lazy<Arc<HttpClient>> = Lazy::new(|| Arc::new(HttpClient::shared()));
-
-// ---------- Buffer pool for small responses ----------
-static RESPONSE_BUFFER_POOL: Lazy<Arc<Mutex<Vec<Vec<u8>>>>> = Lazy::new(|| {
-    let mut pool = Vec::with_capacity(32);
-    for _ in 0..32 {
-        pool.push(Vec::with_capacity(2048));
-    }
-    Arc::new(Mutex::new(pool))
-});
-
-#[repr(C)]
-pub struct Buffer {
-    pub ptr: *mut u8,
-    pub len: usize,
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ImageFormat {
+    Jpeg,
+    Png,
+    Webp,
+    Gif,
+    Unknown,
 }
 
-#[repr(C)]
-pub struct BufferCap {
-    pub ptr: *mut u8,
-    pub len: usize,
-    pub cap: usize,
+#[derive(Clone, Copy, Debug)]
+pub enum DecodeQuality {
+    Fast,      // Box filter, fast decode
+    Balanced,  // Bilinear
+    High,      // Lanczos3
 }
 
-#[inline(always)]
-fn get_buffer() -> Vec<u8> {
-    let mut pool = RESPONSE_BUFFER_POOL.lock();
-    pool.pop().unwrap_or_else(|| Vec::with_capacity(2048))
+#[derive(Clone, Copy, Debug)]
+pub enum BoxFit {
+    Cover,     // Fill and crop
+    Contain,   // Fit inside
+    Fill,      // Stretch
+    FitWidth,
+    FitHeight,
 }
 
-#[inline(always)]
-fn return_buffer(mut buf: Vec<u8>) {
-    buf.clear();
-    if buf.capacity() <= 8192 {
-        let mut pool = RESPONSE_BUFFER_POOL.lock();
-        if pool.len() < 32 {
-            pool.push(buf);
-        }
-    }
+#[derive(Clone, Copy, Debug)]
+pub enum CachePolicy {
+    MemoryFirst,  // Check memory → disk → network
+    DiskFirst,    // Check disk → memory → network
+    NetworkOnly,  // Always fetch, update cache
+    CacheOnly,    // Never fetch
 }
 
-// ---------- Future-compatible job system ----------
-enum Job {
-    SingleOwned {
-        request_bytes: Vec<u8>,
-        completion_token: u64,
-    },
-    BatchOwned {
-        requests_bytes: Vec<u8>,
-        completion_token: u64,
-    },
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ImagePriority {
+    Low = 0,
+    Normal = 1,
+    High = 2,
+    Critical = 3,
 }
 
-// ---------- Completion system ----------
-// Safe wrapper for Send/Sync compliance
-struct CompletionResult {
-    token: u64,
-    ptr: AtomicPtr<u8>,
-    len: AtomicUsize,
+#[derive(Clone)]
+pub struct ImageData {
+    pub width: u32,
+    pub height: u32,
+    pub data: Vec<u8>, // RGBA8
 }
 
-impl CompletionResult {
-    fn new(token: u64, ptr: *mut u8, len: usize) -> Self {
+#[derive(Clone)]
+pub struct LoadConfig {
+    pub target_width: Option<u32>,
+    pub target_height: Option<u32>,
+    pub quality: DecodeQuality,
+    pub fit: BoxFit,
+    pub cache_policy: CachePolicy,
+    pub priority: ImagePriority,
+    pub headers: Vec<(String, String)>,
+    pub timeout_secs: u64,
+    pub retry_count: u32,
+}
+
+impl Default for LoadConfig {
+    fn default() -> Self {
         Self {
-            token,
-            ptr: AtomicPtr::new(ptr),
-            len: AtomicUsize::new(len),
+            target_width: None,
+            target_height: None,
+            quality: DecodeQuality::Balanced,
+            fit: BoxFit::Cover,
+            cache_policy: CachePolicy::MemoryFirst,
+            priority: ImagePriority::Normal,
+            headers: vec![],
+            timeout_secs: 30,
+            retry_count: 2,
         }
-    }
-
-    fn get_ptr(&self) -> *mut u8 {
-        self.ptr.load(Ordering::Acquire)
-    }
-
-    fn get_len(&self) -> usize {
-        self.len.load(Ordering::Acquire)
     }
 }
 
-// Safety: We control the lifecycle of these pointers
-unsafe impl Send for CompletionResult {}
-unsafe impl Sync for CompletionResult {}
+// ============================================================================
+// HTTP CLIENT (Rustls + HTTP/2)
+// ============================================================================
 
-// Thread-safe zero-copy queue for completions
-static COMPLETION_QUEUE: Lazy<SegQueue<CompletionResult>> = Lazy::new(SegQueue::new);
+use once_cell::sync::Lazy;
+use reqwest::Client;
 
-// ---------- Worker / job system ----------
-static JOB_SENDER: Lazy<Sender<Job>> = Lazy::new(|| {
-    let (tx, rx) = unbounded::<Job>();
-    spawn_worker(rx);
-    tx
+// Fix 1: HTTP Client - Remove .certs field access
+static HTTP_CLIENT: Lazy<Client> = Lazy::new(|| {
+    use rustls::{ClientConfig, RootCertStore};
+
+    let mut root_store = RootCertStore::empty();
+
+    // Load native certs - FIX: certs is already a Vec, no .certs field
+    if let Ok(certs) = rustls_native_certs::load_native_certs() {
+        for cert in certs {
+            let _ = root_store.add(cert);
+        }
+    }
+
+    // Fallback to webpki
+    root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+
+    let tls_config = ClientConfig::builder()
+        .with_root_certificates(root_store)
+        .with_no_client_auth();
+
+    Client::builder()
+        .use_preconfigured_tls(tls_config)
+        .http2_prior_knowledge()
+        .pool_max_idle_per_host(10)
+        .pool_idle_timeout(std::time::Duration::from_secs(90))
+        .build()
+        .expect("Failed to build HTTP client")
 });
 
-fn spawn_worker(rx: Receiver<Job>) {
-    let runtime = Lazy::force(&RUNTIME).clone();
-    let client = Lazy::force(&CLIENT).clone();
+// ============================================================================
+// MULTI-LEVEL CACHE (Memory + Disk)
+// ============================================================================
 
-    thread::Builder::new()
-        .name("http-ffi-worker".into())
-        .stack_size(2 * 1024 * 1024)
-        .spawn(move || {
-            for job in rx {
-                match job {
-                    Job::SingleOwned { request_bytes, completion_token } => {
-                        let runtime = runtime.clone();
-                        let client = client.clone();
+use lru::LruCache;
 
-                        runtime.spawn(async move {
-                            let result = process_single_request_owned(client, request_bytes).await;
+struct MemoryCache {
+    cache: LruCache<String, Arc<Vec<u8>>>,
+    total_bytes: usize,
+    max_bytes: usize,
+}
 
-                            // Push result directly to queue
-                            match result {
-                                Some(mut vec) => {
-                                    let ptr = vec.as_mut_ptr();
-                                    let len = vec.len();
-                                    std::mem::forget(vec);
-                                    COMPLETION_QUEUE.push(CompletionResult::new(
-                                        completion_token,
-                                        ptr,
-                                        len,
-                                    ));
-                                }
-                                None => {
-                                    COMPLETION_QUEUE.push(CompletionResult::new(
-                                        completion_token,
-                                        std::ptr::null_mut(),
-                                        0,
-                                    ));
-                                }
-                            }
-                        });
-                    }
-                    Job::BatchOwned { requests_bytes, completion_token } => {
-                        let runtime = runtime.clone();
-                        let client = client.clone();
+impl MemoryCache {
+    fn new(max_entries: usize, max_bytes: usize) -> Self {
+        Self {
+            cache: LruCache::new(NonZeroUsize::new(max_entries).unwrap()),
+            total_bytes: 0,
+            max_bytes,
+        }
+    }
 
-                        runtime.spawn(async move {
-                            let result = process_batch_requests_owned(client, requests_bytes).await;
+    fn get(&mut self, key: &str) -> Option<Arc<Vec<u8>>> {
+        self.cache.get(key).cloned()
+    }
 
-                            // Push result directly to queue
-                            match result {
-                                Some(mut vec) => {
-                                    let ptr = vec.as_mut_ptr();
-                                    let len = vec.len();
-                                    std::mem::forget(vec);
-                                    COMPLETION_QUEUE.push(CompletionResult::new(
-                                        completion_token,
-                                        ptr,
-                                        len,
-                                    ));
-                                }
-                                None => {
-                                    COMPLETION_QUEUE.push(CompletionResult::new(
-                                        completion_token,
-                                        std::ptr::null_mut(),
-                                        0,
-                                    ));
-                                }
-                            }
-                        });
-                    }
-                }
+    fn put(&mut self, key: String, value: Arc<Vec<u8>>) {
+        let byte_size = value.len();
+
+        // Evict until we have space
+        while self.total_bytes + byte_size > self.max_bytes && !self.cache.is_empty() {
+            if let Some((_, evicted)) = self.cache.pop_lru() {
+                self.total_bytes = self.total_bytes.saturating_sub(evicted.len());
+            }
+        }
+
+        self.total_bytes += byte_size;
+        self.cache.put(key, value);
+    }
+
+    fn clear(&mut self) {
+        self.cache.clear();
+        self.total_bytes = 0;
+    }
+}
+
+struct CacheState {
+    memory: MemoryCache,
+    disk_dir: PathBuf,
+    disk_max_bytes: u64,
+}
+
+static CACHE: Lazy<Arc<RwLock<CacheState>>> = Lazy::new(|| {
+    Arc::new(RwLock::new(CacheState {
+        memory: MemoryCache::new(100, 100 * 1024 * 1024), // 100MB
+        disk_dir: PathBuf::from("glide_cache"),
+        disk_max_bytes: 500 * 1024 * 1024, // 500MB
+    }))
+});
+
+pub async fn init_cache(cache_dir: String, memory_mb: u64, disk_mb: u64) {
+    let mut cache = CACHE.write();
+    cache.memory = MemoryCache::new(
+        (memory_mb * 10) as usize, // ~10 entries per MB estimate
+        (memory_mb * 1024 * 1024) as usize,
+    );
+    cache.disk_dir = PathBuf::from(cache_dir);
+    cache.disk_max_bytes = disk_mb * 1024 * 1024;
+
+    // Ensure cache dir exists
+    let _ = std::fs::create_dir_all(&cache.disk_dir);
+}
+
+pub async fn clear_cache() {
+    let mut cache = CACHE.write();
+    cache.memory.clear();
+
+    // Clear disk cache
+    if cache.disk_dir.exists() {
+        let _ = std::fs::remove_dir_all(&cache.disk_dir);
+        let _ = std::fs::create_dir_all(&cache.disk_dir);
+    }
+}
+
+#[derive(Clone)]
+pub struct CacheStats {
+    pub memory_entries: usize,
+    pub memory_bytes: u64,
+    pub disk_bytes: u64,
+}
+
+pub async fn get_cache_stats() -> CacheStats {
+    let cache = CACHE.read();
+
+    let disk_size = std::fs::read_dir(&cache.disk_dir)
+        .ok()
+        .map(|entries| {
+            entries
+                .filter_map(|e| e.ok())
+                .filter_map(|e| e.metadata().ok())
+                .map(|m| m.len())
+                .sum()
+        })
+        .unwrap_or(0);
+
+    CacheStats {
+        memory_entries: cache.memory.cache.len(),
+        memory_bytes: cache.memory.total_bytes as u64,
+        disk_bytes: disk_size,
+    }
+}
+
+fn cache_key(url: &str, config: &LoadConfig) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(url.as_bytes());
+
+    // Include dimensions in key for target-size decoding
+    if let (Some(w), Some(h)) = (config.target_width, config.target_height) {
+        hasher.update(format!("_{}x{}", w, h).as_bytes());
+    }
+
+    format!("{:x}", hasher.finalize())
+}
+
+fn disk_path(key: &str) -> PathBuf {
+    let cache = CACHE.read();
+    cache.disk_dir.join(format!("{}.jpg", key))
+}
+
+async fn disk_get(key: &str) -> Option<Vec<u8>> {
+    tokio::fs::read(disk_path(key)).await.ok()
+}
+
+async fn disk_put(key: &str, data: &[u8]) {
+    let path = disk_path(key);
+    if let Some(parent) = path.parent() {
+        let _ = tokio::fs::create_dir_all(parent).await;
+    }
+    let _ = tokio::fs::write(path, data).await;
+}
+
+// ============================================================================
+// FORMAT DETECTION & DECODING
+// ============================================================================
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn detect_format(bytes: &[u8]) -> ImageFormat {
+    if bytes.len() < 12 { return ImageFormat::Unknown; }
+
+    match bytes {
+        [0xFF, 0xD8, 0xFF, ..] => ImageFormat::Jpeg,
+        [0x89, 0x50, 0x4E, 0x47, ..] => ImageFormat::Png,
+        b if b.len() >= 12 && &b[0..4] == b"RIFF" && &b[8..12] == b"WEBP" => ImageFormat::Webp,
+        [0x47, 0x49, 0x46, ..] => ImageFormat::Gif,
+        _ => ImageFormat::Unknown,
+    }
+}
+
+fn decode_jpeg(bytes: &[u8]) -> Result<ImageData, String> {
+    use zune_jpeg::JpegDecoder;
+    use zune_core::{options::DecoderOptions, colorspace::ColorSpace};
+
+    let mut options = DecoderOptions::default();
+    options.jpeg_set_out_colorspace(ColorSpace::RGBA);
+
+    let mut decoder = JpegDecoder::new_with_options(bytes, options);
+    let pixels = decoder.decode()
+        .map_err(|e| format!("JPEG decode: {:?}", e))?;
+
+    let info = decoder.info().ok_or("No image info")?;
+
+    Ok(ImageData {
+        width: info.width as u32,
+        height: info.height as u32,
+        data: pixels,
+    })
+}
+
+fn decode_standard(bytes: &[u8]) -> Result<ImageData, String> {
+    let img = image::load_from_memory(bytes)
+        .map_err(|e| format!("Decode: {}", e))?;
+
+    let rgba = img.to_rgba8();
+    let (width, height) = rgba.dimensions();
+
+    Ok(ImageData {
+        width,
+        height,
+        data: rgba.into_raw(),
+    })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn decode_image(bytes: &[u8]) -> Result<ImageData, String> {
+    match detect_format(bytes) {
+        ImageFormat::Jpeg => decode_jpeg(bytes),
+        ImageFormat::Png | ImageFormat::Webp | ImageFormat::Gif => decode_standard(bytes),
+        ImageFormat::Unknown => Err("Unknown format".into()),
+    }
+}
+
+// ============================================================================
+// TRANSFORMATIONS (SIMD-optimized)
+// ============================================================================
+
+impl DecodeQuality {
+    fn to_filter(&self) -> fast_image_resize::FilterType {
+        match self {
+            DecodeQuality::Fast => fast_image_resize::FilterType::Box,
+            DecodeQuality::Balanced => fast_image_resize::FilterType::Bilinear,
+            DecodeQuality::High => fast_image_resize::FilterType::Lanczos3,
+        }
+    }
+}
+
+// Fix 2: CpuExtensions - Use static instance instead of new()
+#[flutter_rust_bridge::frb(sync)]
+pub fn resize_image(
+    img: ImageData,
+    target_width: u32,
+    target_height: u32,
+    quality: DecodeQuality,
+) -> Result<ImageData, String> {
+    if target_width == 0 || target_height == 0 {
+        return Err("Invalid dimensions".into());
+    }
+
+    if img.width == target_width && img.height == target_height {
+        return Ok(img);
+    }
+
+    use fast_image_resize::{Resizer, ResizeOptions, ResizeAlg, PixelType};
+
+    let src = Image::from_vec_u8(img.width, img.height, img.data, PixelType::U8x4)
+        .map_err(|e| format!("Image create: {}", e))?;
+
+    let mut dst = Image::new(target_width, target_height, PixelType::U8x4);
+
+    let mut resizer = Resizer::new();
+
+    resizer.resize(&src, &mut dst, &ResizeOptions::new().resize_alg(ResizeAlg::Convolution(quality.to_filter())))
+        .map_err(|e| format!("Resize: {}", e))?;
+
+    Ok(ImageData {
+        width: target_width,
+        height: target_height,
+        data: dst.into_vec(),
+    })
+}
+
+fn calculate_fit_dimensions(
+    src_w: u32,
+    src_h: u32,
+    target_w: u32,
+    target_h: u32,
+    fit: BoxFit,
+) -> (u32, u32) {
+    let src_aspect = src_w as f32 / src_h as f32;
+    let target_aspect = target_w as f32 / target_h as f32;
+
+    match fit {
+        BoxFit::Fill => (target_w, target_h),
+        BoxFit::Cover => {
+            if src_aspect > target_aspect {
+                (((target_h as f32) * src_aspect) as u32, target_h)
+            } else {
+                (target_w, ((target_w as f32) / src_aspect) as u32)
+            }
+        }
+        BoxFit::Contain => {
+            if src_aspect > target_aspect {
+                (target_w, ((target_w as f32) / src_aspect) as u32)
+            } else {
+                (((target_h as f32) * src_aspect) as u32, target_h)
+            }
+        }
+        BoxFit::FitWidth => (target_w, ((target_w as f32) / src_aspect) as u32),
+        BoxFit::FitHeight => (((target_h as f32) * src_aspect) as u32, target_h),
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn apply_transform(
+    img: ImageData,
+    target_w: Option<u32>,
+    target_h: Option<u32>,
+    fit: BoxFit,
+    quality: DecodeQuality,
+) -> Result<ImageData, String> {
+    let (target_w, target_h) = match (target_w, target_h) {
+        (Some(w), Some(h)) => (w, h),
+        _ => return Ok(img),
+    };
+
+    let (new_w, new_h) = calculate_fit_dimensions(img.width, img.height, target_w, target_h, fit);
+    resize_image(img, new_w, new_h, quality)
+}
+
+// ============================================================================
+// ENCODING (MozJPEG for optimal compression)
+// ============================================================================
+
+fn encode_jpeg(img: &ImageData, quality: u8) -> Result<Vec<u8>, String> {
+    let quality = quality.clamp(1, 100);
+
+    let mut encoder = mozjpeg::Compress::new(mozjpeg::ColorSpace::JCS_EXT_RGBA);
+    encoder.set_size(img.width as usize, img.height as usize);
+    encoder.set_quality(quality as f32);
+
+    let mut output = Vec::new();
+    let mut comp = encoder.start_compress(&mut output)
+        .map_err(|e| format!("JPEG compress: {:?}", e))?;
+
+    comp.write_scanlines(&img.data)
+        .map_err(|e| format!("Write scanlines: {:?}", e))?;
+
+    comp.finish()
+        .map_err(|e| format!("Finish: {:?}", e))?;
+
+    Ok(output)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn encode_image_jpeg(data: ImageData, quality: u8) -> Result<Vec<u8>, String> {
+    encode_jpeg(&data, quality)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn encode_image_png(data: ImageData) -> Result<Vec<u8>, String> {
+    let img = image::RgbaImage::from_raw(data.width, data.height, data.data)
+        .ok_or("Create image")?;
+
+    let mut output = Vec::new();
+    img.write_to(&mut std::io::Cursor::new(&mut output), image::ImageFormat::Png)
+        .map_err(|e| format!("PNG encode: {}", e))?;
+
+    Ok(output)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn encode_image_webp(data: ImageData, quality: u8) -> Result<Vec<u8>, String> {
+    let quality = quality.clamp(0, 100);
+    let encoder = webp::Encoder::from_rgba(&data.data, data.width, data.height);
+    let encoded = encoder.encode(quality as f32);
+    Ok(encoded.to_vec())
+}
+
+// ============================================================================
+// NETWORK FETCHING
+// ============================================================================
+
+async fn fetch_bytes(url: &str, config: &LoadConfig) -> Result<Vec<u8>, String> {
+    let mut req = HTTP_CLIENT.get(url);
+
+    for (key, value) in &config.headers {
+        req = req.header(key.as_str(), value.as_str());
+    }
+
+    req = req.timeout(std::time::Duration::from_secs(config.timeout_secs));
+
+    let mut last_err = String::new();
+
+    for attempt in 0..=config.retry_count {
+        if attempt > 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(300 * attempt as u64)).await;
+        }
+
+        match req.try_clone().unwrap().send().await {
+            Ok(resp) if resp.status().is_success() => {
+                return resp.bytes().await
+                    .map(|b| b.to_vec())
+                    .map_err(|e| format!("Read body: {}", e));
+            }
+            Ok(resp) => last_err = format!("HTTP {}", resp.status()),
+            Err(e) => last_err = format!("Request: {}", e),
+        }
+    }
+
+    Err(last_err)
+}
+
+// ============================================================================
+// UNIFIED LOAD PIPELINE
+// ============================================================================
+
+pub async fn load_image(url: String, config: LoadConfig) -> Result<ImageData, String> {
+    let key = cache_key(&url, &config);
+
+    // 1. Memory cache
+    if matches!(config.cache_policy, CachePolicy::MemoryFirst | CachePolicy::DiskFirst) {
+        let cached = CACHE.write().memory.get(&key);
+        if let Some(bytes) = cached {
+            let mut img = decode_image(&bytes)?;
+
+            if let (Some(w), Some(h)) = (config.target_width, config.target_height) {
+                img = apply_transform(img, Some(w), Some(h), config.fit, config.quality)?;
+            }
+
+            return Ok(img);
+        }
+    }
+
+    // 2. Disk cache
+    if matches!(config.cache_policy, CachePolicy::MemoryFirst | CachePolicy::DiskFirst) {
+        if let Some(bytes) = disk_get(&key).await {
+            let bytes_arc = Arc::new(bytes);
+            CACHE.write().memory.put(key.clone(), bytes_arc.clone());
+
+            let mut img = decode_image(&bytes_arc)?;
+
+            if let (Some(w), Some(h)) = (config.target_width, config.target_height) {
+                img = apply_transform(img, Some(w), Some(h), config.fit, config.quality)?;
+            }
+
+            return Ok(img);
+        }
+    }
+
+    // 3. Network fetch
+    if matches!(config.cache_policy, CachePolicy::CacheOnly) {
+        return Err("Cache only mode, no network".into());
+    }
+
+    let original_bytes = fetch_bytes(&url, &config).await?;
+
+    // 4. Decode
+    let mut img = decode_image(&original_bytes)?;
+
+    // 5. Apply transformations
+    if let (Some(w), Some(h)) = (config.target_width, config.target_height) {
+        img = apply_transform(img, Some(w), Some(h), config.fit, config.quality)?;
+    }
+
+    // 6. Smart caching: store JPEG if possible
+    let format = detect_format(&original_bytes);
+    let cache_bytes = if format == ImageFormat::Jpeg {
+        Arc::new(original_bytes)
+    } else {
+        Arc::new(encode_jpeg(&img, 85)?)
+    };
+
+    // 7. Update caches (async)
+    CACHE.write().memory.put(key.clone(), cache_bytes.clone());
+    let cache_bytes_clone = cache_bytes.clone();
+    let key_clone = key.clone();
+    tokio::spawn(async move {
+        disk_put(&key_clone, &cache_bytes_clone).await;
+    });
+
+    Ok(img)
+}
+
+// ============================================================================
+// BATCH OPERATIONS
+// ============================================================================
+
+pub async fn prefetch_images(urls: Vec<String>, config: LoadConfig) -> Vec<Result<(), String>> {
+    use futures::future::join_all;
+
+    let tasks: Vec<_> = urls.into_iter()
+        .map(|url| {
+            let cfg = config.clone();
+            async move {
+                load_image(url, cfg).await.map(|_| ())
             }
         })
-        .expect("failed to spawn http-ffi-worker");
+        .collect();
+
+    join_all(tasks).await
 }
 
-// ---------- Request processing ----------
-async fn process_single_request_owned(client: Arc<HttpClient>, mut request_bytes: Vec<u8>) -> Option<Vec<u8>> {
-    let parsed: Result<HttpRequest<'_>, _> = simd_json::from_slice(&mut request_bytes);
-    match parsed {
-        Ok(req) => match client.execute_request(req).await {
-            Ok(resp) => simd_json::to_vec(&resp).ok(),
-            Err(_) => None,
-        },
-        Err(_) => None,
-    }
+pub async fn load_batch(
+    urls: Vec<String>,
+    config: LoadConfig,
+) -> Vec<Result<ImageData, String>> {
+    use futures::future::join_all;
+
+    let tasks: Vec<_> = urls.into_iter()
+        .map(|url| {
+            let cfg = config.clone();
+            load_image(url, cfg)
+        })
+        .collect();
+
+    join_all(tasks).await
 }
 
-async fn process_batch_requests_owned(client: Arc<HttpClient>, mut requests_bytes: Vec<u8>) -> Option<Vec<u8>> {
-    let parsed: Result<Vec<HttpRequest<'_>>, _> = simd_json::from_slice(&mut requests_bytes);
-    match parsed {
-        Ok(requests) => {
-            if requests.is_empty() {
-                return simd_json::to_vec(&Vec::<HttpResponse>::new()).ok();
-            }
+// ============================================================================
+// UTILITIES
+// ============================================================================
 
-            let cpu_count = num_cpus::get();
-            let concurrency = match requests.len() {
-                1..=5 => requests.len(),
-                6..=15 => (cpu_count * 2).min(12),
-                16..=50 => (cpu_count * 4).min(24),
-                51..=200 => (cpu_count * 6).min(48),
-                _ => (cpu_count * 8).min(64),
-            };
+#[flutter_rust_bridge::frb(sync)]
+pub fn get_image_dimensions(bytes: Vec<u8>) -> Result<(u32, u32), String> {
+    let reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| format!("Format: {}", e))?;
 
-            let futures: Vec<_> = requests.into_iter()
-                .map(|req| {
-                    let client = client.clone();
-                    async move { client.execute_request(req).await }
-                })
-                .collect();
-
-            let responses = futures_util::stream::iter(futures)
-                .buffer_unordered(concurrency)
-                .collect::<Vec<_>>()
-                .await;
-
-            let ok_resps: Vec<HttpResponse> = responses.into_iter().filter_map(|r| r.ok()).collect();
-            simd_json::to_vec(&ok_resps).ok()
-        }
-        Err(_) => None,
-    }
+    reader.into_dimensions()
+        .map_err(|e| format!("Dimensions: {}", e))
 }
 
-// ---------- Exported FFI ----------
-#[no_mangle]
-pub extern "C" fn init_http_client() -> bool {
-    Lazy::force(&RUNTIME);
-    Lazy::force(&CLIENT);
-    Lazy::force(&JOB_SENDER);
-    true
+#[flutter_rust_bridge::frb(sync)]
+pub fn calculate_memory_size(width: u32, height: u32) -> u64 {
+    width as u64 * height as u64 * 4
 }
 
-// ---------- NEW: Poll completions from Dart side ----------
-/// Poll for completed requests. Returns number of completions processed.
-/// This MUST be called from a Dart isolate thread.
-///
-/// # Safety
-/// - callback must be a valid function pointer
-/// - max_completions should be reasonable (e.g., 1-100)
-#[no_mangle]
-pub extern "C" fn poll_completions(
-    callback: extern "C" fn(token: u64, ptr: *const u8, len: usize),
-    max_completions: usize,
-) -> usize {
-    let max = max_completions.min(1000); // Safety cap
-    let mut count = 0;
+pub async fn init() {
+    let _ = &*HTTP_CLIENT;
+    init_cache("glide_cache".into(), 100, 500).await;
+}
 
-    while count < max {
-        if let Some(completion) = COMPLETION_QUEUE.pop() {
-            let ptr = completion.get_ptr();
-            let len = completion.get_len();
-            callback(completion.token, ptr, len);
-            count += 1;
-        } else {
-            break;
-        }
+// ============================================================================
+// TESTS
+// ============================================================================
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_format_detection() {
+        let jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(detect_format(&jpeg), ImageFormat::Jpeg);
+
+        let png = vec![0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(detect_format(&png), ImageFormat::Png);
     }
 
-    count
-}
+    #[test]
+    fn test_fit_dimensions() {
+        let (w, h) = calculate_fit_dimensions(800, 600, 400, 400, BoxFit::Cover);
+        assert_eq!((w, h), (533, 400));
 
-/// Check if there are any pending completions without processing them.
-/// Useful for conditional polling.
-#[no_mangle]
-pub extern "C" fn has_pending_completions() -> bool {
-    !COMPLETION_QUEUE.is_empty()
-}
-
-/// Get the approximate number of pending completions.
-#[no_mangle]
-pub extern "C" fn pending_completions_count() -> usize {
-    COMPLETION_QUEUE.len()
-}
-
-// ---------- Zero-copy helpers ----------
-#[no_mangle]
-pub extern "C" fn allocate_request_buffer(capacity: usize) -> BufferCap {
-    let mut v = Vec::<u8>::with_capacity(capacity.max(1));
-    let ptr = v.as_mut_ptr();
-    let cap = v.capacity();
-    std::mem::forget(v);
-    BufferCap { ptr, len: 0, cap }
-}
-
-#[no_mangle]
-pub extern "C" fn set_buffer_len(ptr: *mut u8, len: usize, cap: usize) {
-    if ptr.is_null() || len > cap { return; }
-    unsafe {
-        let mut v = Vec::from_raw_parts(ptr, 0, cap);
-        v.set_len(len);
-        std::mem::forget(v);
+        let (w, h) = calculate_fit_dimensions(800, 600, 400, 400, BoxFit::Contain);
+        assert_eq!((w, h), (400, 300));
     }
-}
-
-// ---------- Async execute FFI ----------
-#[no_mangle]
-pub extern "C" fn execute_request_binary_async(ptr: *mut u8, len: usize, cap: usize, completion_token: u64) -> bool {
-    if ptr.is_null() || len == 0 || cap < len { return false; }
-    let request_bytes = unsafe { Vec::from_raw_parts(ptr, len, cap) };
-    JOB_SENDER.send(Job::SingleOwned { request_bytes, completion_token }).is_ok()
-}
-
-#[no_mangle]
-pub extern "C" fn execute_requests_batch_binary_async(ptr: *mut u8, len: usize, cap: usize, completion_token: u64) -> bool {
-    if ptr.is_null() || len == 0 || cap < len { return false; }
-    let requests_bytes = unsafe { Vec::from_raw_parts(ptr, len, cap) };
-    JOB_SENDER.send(Job::BatchOwned { requests_bytes, completion_token }).is_ok()
-}
-
-// ---------- Synchronous execute FFI ----------
-#[no_mangle]
-pub extern "C" fn execute_request_binary(request_ptr: *const u8, request_len: usize) -> Buffer {
-    if request_ptr.is_null() || request_len == 0 { return Buffer { ptr: std::ptr::null_mut(), len: 0 }; }
-    let slice = unsafe { std::slice::from_raw_parts(request_ptr, request_len) };
-    let request_bytes = slice.to_vec();
-    let runtime = Lazy::force(&RUNTIME).clone();
-    let client = Lazy::force(&CLIENT).clone();
-    match runtime.block_on(process_single_request_owned(client, request_bytes)) {
-        Some(mut vec) => { let ptr = vec.as_mut_ptr(); let len = vec.len(); std::mem::forget(vec); Buffer { ptr, len } },
-        None => Buffer { ptr: std::ptr::null_mut(), len: 0 },
-    }
-}
-
-#[no_mangle]
-pub extern "C" fn execute_requests_batch_binary(requests_ptr: *const u8, requests_len: usize) -> Buffer {
-    if requests_ptr.is_null() || requests_len == 0 { return Buffer { ptr: std::ptr::null_mut(), len: 0 }; }
-    let slice = unsafe { std::slice::from_raw_parts(requests_ptr, requests_len) };
-    let requests_bytes = slice.to_vec();
-    let runtime = Lazy::force(&RUNTIME).clone();
-    let client = Lazy::force(&CLIENT).clone();
-    match runtime.block_on(process_batch_requests_owned(client, requests_bytes)) {
-        Some(mut vec) => { let ptr = vec.as_mut_ptr(); let len = vec.len(); std::mem::forget(vec); Buffer { ptr, len } },
-        None => Buffer { ptr: std::ptr::null_mut(), len: 0 },
-    }
-}
-
-// ---------- Memory management ----------
-#[no_mangle]
-pub extern "C" fn free_buffer_with_capacity(ptr: *mut u8, len: usize, cap: usize) {
-    if !ptr.is_null() && cap >= len {
-        unsafe { return_buffer(Vec::from_raw_parts(ptr, len, cap)); }
-    }
-}
-
-#[no_mangle]
-pub extern "C" fn free_buffer(ptr: *mut u8, len: usize) {
-    if !ptr.is_null() && len > 0 {
-        unsafe { return_buffer(Vec::from_raw_parts(ptr, len, len)); }
-    }
-}
-
-#[no_mangle]
-pub extern "C" fn shutdown_http_client() {
-    // Clear completion queue
-    while COMPLETION_QUEUE.pop().is_some() {}
-
-    let mut pool = RESPONSE_BUFFER_POOL.lock();
-    pool.clear();
-    pool.shrink_to_fit();
 }

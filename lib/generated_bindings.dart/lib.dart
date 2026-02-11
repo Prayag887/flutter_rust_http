@@ -4,228 +4,215 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import 'frb_generated.dart';
+import 'image_manipulation.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `cache_key`, `calculate_fit_dimensions`, `clear`, `decode_jpeg`, `decode_standard`, `disk_get`, `disk_path`, `disk_put`, `encode_jpeg`, `fetch_bytes`, `get`, `new`, `put`, `to_filter`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CacheState`, `MemoryCache`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `cmp`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `partial_cmp`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CACHE`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `deref`, `fmt`, `initialize`
 
-Future<void> initCache(
-        {required String cacheDir,
-        required BigInt memoryMb,
-        required BigInt diskMb}) =>
-    RustLib.instance.api
-        .crateInitCache(cacheDir: cacheDir, memoryMb: memoryMb, diskMb: diskMb);
+/// Load an image from bytes and return a handle (receipt) to it
+/// This is the "deposit" operation - stores image in native heap
+Future<int> loadImageFromBytes({required List<int> bytes}) =>
+    RustLib.instance.api.crateLoadImageFromBytes(bytes: bytes);
 
-Future<void> clearCache() => RustLib.instance.api.crateClearCache();
+/// Load an image from a file path
+Future<int> loadImageFromPath({required String path}) =>
+    RustLib.instance.api.crateLoadImageFromPath(path: path);
 
+/// Get the final processed image as bytes
+/// This is the "withdrawal" operation - retrieves image from vault
+Future<Uint8List> getImageBytes(
+        {required int handle, required ImageFormat format}) =>
+    RustLib.instance.api.crateGetImageBytes(handle: handle, format: format);
+
+/// Get image dimensions
+Future<(int, int)> getImageDimensions({required int handle}) =>
+    RustLib.instance.api.crateGetImageDimensions(handle: handle);
+
+/// Dispose of an image to free memory
+/// CRITICAL: Must be called from Flutter's dispose() methods
+Future<void> disposeImage({required int handle}) =>
+    RustLib.instance.api.crateDisposeImage(handle: handle);
+
+/// Dispose of multiple images at once
+Future<void> disposeImages({required List<int> handles}) =>
+    RustLib.instance.api.crateDisposeImages(handles: handles);
+
+/// Clear all cached images - useful for memory cleanup
+Future<void> clearAllImages() => RustLib.instance.api.crateClearAllImages();
+
+/// Resize image to exact dimensions
+Future<void> resize(
+        {required int handle,
+        required int width,
+        required int height,
+        required ResizeFilter filter}) =>
+    RustLib.instance.api.crateResize(
+        handle: handle, width: width, height: height, filter: filter);
+
+/// Resize image maintaining aspect ratio (fit within bounds)
+Future<void> resizeToFit(
+        {required int handle,
+        required int maxWidth,
+        required int maxHeight,
+        required ResizeFilter filter}) =>
+    RustLib.instance.api.crateResizeToFit(
+        handle: handle,
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+        filter: filter);
+
+/// Resize image maintaining aspect ratio (fill bounds, may crop)
+Future<void> resizeToFill(
+        {required int handle,
+        required int width,
+        required int height,
+        required ResizeFilter filter}) =>
+    RustLib.instance.api.crateResizeToFill(
+        handle: handle, width: width, height: height, filter: filter);
+
+/// Crop image to specified rectangle
+Future<void> crop({required int handle, required CropParams params}) =>
+    RustLib.instance.api.crateCrop(handle: handle, params: params);
+
+/// Rotate image by 90, 180, or 270 degrees
+Future<void> rotate({required int handle, required int degrees}) =>
+    RustLib.instance.api.crateRotate(handle: handle, degrees: degrees);
+
+/// Flip image horizontally
+Future<void> flipHorizontal({required int handle}) =>
+    RustLib.instance.api.crateFlipHorizontal(handle: handle);
+
+/// Flip image vertically
+Future<void> flipVertical({required int handle}) =>
+    RustLib.instance.api.crateFlipVertical(handle: handle);
+
+/// Apply a filter to the image
+Future<void> applyFilter({required int handle, required FilterType filter}) =>
+    RustLib.instance.api.crateApplyFilter(handle: handle, filter: filter);
+
+/// Convert image to grayscale
+Future<void> grayscale({required int handle}) =>
+    RustLib.instance.api.crateGrayscale(handle: handle);
+
+/// Invert image colors
+Future<void> invert({required int handle}) =>
+    RustLib.instance.api.crateInvert(handle: handle);
+
+/// Apply Gaussian blur
+Future<void> blur({required int handle, required double sigma}) =>
+    RustLib.instance.api.crateBlur(handle: handle, sigma: sigma);
+
+/// Sharpen image
+Future<void> sharpen({required int handle, required double amount}) =>
+    RustLib.instance.api.crateSharpen(handle: handle, amount: amount);
+
+/// Adjust brightness (-100 to 100)
+Future<void> adjustBrightness({required int handle, required int value}) =>
+    RustLib.instance.api.crateAdjustBrightness(handle: handle, value: value);
+
+/// Adjust contrast (-100 to 100)
+Future<void> adjustContrast({required int handle, required int value}) =>
+    RustLib.instance.api.crateAdjustContrast(handle: handle, value: value);
+
+/// Adjust saturation (-100 to 100)
+Future<void> adjustSaturation({required int handle, required int value}) =>
+    RustLib.instance.api.crateAdjustSaturation(handle: handle, value: value);
+
+/// Adjust hue (0 to 360 degrees)
+Future<void> adjustHue({required int handle, required int value}) =>
+    RustLib.instance.api.crateAdjustHue(handle: handle, value: value);
+
+/// Apply multiple adjustments at once (more efficient)
+Future<void> adjustAll(
+        {required int handle, required AdjustmentParams params}) =>
+    RustLib.instance.api.crateAdjustAll(handle: handle, params: params);
+
+/// Add watermark to image
+Future<void> addWatermark(
+        {required int handle,
+        required int watermarkHandle,
+        required WatermarkParams params}) =>
+    RustLib.instance.api.crateAddWatermark(
+        handle: handle, watermarkHandle: watermarkHandle, params: params);
+
+/// Overlay one image on top of another
+Future<void> overlay(
+        {required int handle,
+        required int overlayHandle,
+        required int x,
+        required int y,
+        required double opacity}) =>
+    RustLib.instance.api.crateOverlay(
+        handle: handle,
+        overlayHandle: overlayHandle,
+        x: x,
+        y: y,
+        opacity: opacity);
+
+/// Clone an image (creates a new handle with a copy)
+Future<int> cloneImage({required int handle}) =>
+    RustLib.instance.api.crateCloneImage(handle: handle);
+
+/// Batch operation: Resize and apply filter
+Future<void> batchResizeAndFilter(
+        {required int handle,
+        required int width,
+        required int height,
+        required ResizeFilter filter,
+        required FilterType imageFilter}) =>
+    RustLib.instance.api.crateBatchResizeAndFilter(
+        handle: handle,
+        width: width,
+        height: height,
+        filter: filter,
+        imageFilter: imageFilter);
+
+/// Batch operation: Crop, resize, and adjust
+Future<void> batchCropResizeAdjust(
+        {required int handle,
+        required CropParams cropParams,
+        required int width,
+        required int height,
+        required ResizeFilter resizeFilter,
+        required AdjustmentParams adjustments}) =>
+    RustLib.instance.api.crateBatchCropResizeAdjust(
+        handle: handle,
+        cropParams: cropParams,
+        width: width,
+        height: height,
+        resizeFilter: resizeFilter,
+        adjustments: adjustments);
+
+/// Get memory usage statistics
 Future<CacheStats> getCacheStats() => RustLib.instance.api.crateGetCacheStats();
 
-ImageFormat detectFormat({required List<int> bytes}) =>
-    RustLib.instance.api.crateDetectFormat(bytes: bytes);
-
-ImageData decodeImage({required List<int> bytes}) =>
-    RustLib.instance.api.crateDecodeImage(bytes: bytes);
-
-ImageData resizeImage(
-        {required ImageData img,
-        required int targetWidth,
-        required int targetHeight,
-        required DecodeQuality quality}) =>
-    RustLib.instance.api.crateResizeImage(
-        img: img,
-        targetWidth: targetWidth,
-        targetHeight: targetHeight,
-        quality: quality);
-
-ImageData applyTransform(
-        {required ImageData img,
-        int? targetW,
-        int? targetH,
-        required BoxFit fit,
-        required DecodeQuality quality}) =>
-    RustLib.instance.api.crateApplyTransform(
-        img: img,
-        targetW: targetW,
-        targetH: targetH,
-        fit: fit,
-        quality: quality);
-
-Uint8List encodeImageJpeg({required ImageData data, required int quality}) =>
-    RustLib.instance.api.crateEncodeImageJpeg(data: data, quality: quality);
-
-Uint8List encodeImagePng({required ImageData data}) =>
-    RustLib.instance.api.crateEncodeImagePng(data: data);
-
-Uint8List encodeImageWebp({required ImageData data, required int quality}) =>
-    RustLib.instance.api.crateEncodeImageWebp(data: data, quality: quality);
-
-Future<ImageData> loadImage(
-        {required String url, required LoadConfig config}) =>
-    RustLib.instance.api.crateLoadImage(url: url, config: config);
-
-Future<List<ResultString>> prefetchImages(
-        {required List<String> urls, required LoadConfig config}) =>
-    RustLib.instance.api.cratePrefetchImages(urls: urls, config: config);
-
-Future<List<ResultImageDataString>> loadBatch(
-        {required List<String> urls, required LoadConfig config}) =>
-    RustLib.instance.api.crateLoadBatch(urls: urls, config: config);
-
-(int, int) getImageDimensions({required List<int> bytes}) =>
-    RustLib.instance.api.crateGetImageDimensions(bytes: bytes);
-
-BigInt calculateMemorySize({required int width, required int height}) =>
-    RustLib.instance.api.crateCalculateMemorySize(width: width, height: height);
-
-Future<void> init() => RustLib.instance.api.crateInit();
-
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Result < ImageData , String >>>
-abstract class ResultImageDataString implements RustOpaqueInterface {}
-
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Result < () , String >>>
-abstract class ResultString implements RustOpaqueInterface {}
-
-enum BoxFit {
-  cover,
-  contain,
-  fill,
-  fitWidth,
-  fitHeight,
-  ;
-}
-
-enum CachePolicy {
-  memoryFirst,
-  diskFirst,
-  networkOnly,
-  cacheOnly,
-  ;
-}
+/// Pre-warm the cache with common operations (optional optimization)
+Future<void> initializeCache() => RustLib.instance.api.crateInitializeCache();
 
 class CacheStats {
-  final BigInt memoryEntries;
-  final BigInt memoryBytes;
-  final BigInt diskBytes;
+  final BigInt imageCount;
+  final BigInt totalMemoryBytes;
+  final BigInt averageMemoryPerImage;
 
   const CacheStats({
-    required this.memoryEntries,
-    required this.memoryBytes,
-    required this.diskBytes,
+    required this.imageCount,
+    required this.totalMemoryBytes,
+    required this.averageMemoryPerImage,
   });
 
   @override
   int get hashCode =>
-      memoryEntries.hashCode ^ memoryBytes.hashCode ^ diskBytes.hashCode;
+      imageCount.hashCode ^
+      totalMemoryBytes.hashCode ^
+      averageMemoryPerImage.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is CacheStats &&
           runtimeType == other.runtimeType &&
-          memoryEntries == other.memoryEntries &&
-          memoryBytes == other.memoryBytes &&
-          diskBytes == other.diskBytes;
-}
-
-enum DecodeQuality {
-  fast,
-  balanced,
-  high,
-  ;
-}
-
-class ImageData {
-  final int width;
-  final int height;
-  final Uint8List data;
-
-  const ImageData({
-    required this.width,
-    required this.height,
-    required this.data,
-  });
-
-  @override
-  int get hashCode => width.hashCode ^ height.hashCode ^ data.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ImageData &&
-          runtimeType == other.runtimeType &&
-          width == other.width &&
-          height == other.height &&
-          data == other.data;
-}
-
-enum ImageFormat {
-  jpeg,
-  png,
-  webp,
-  gif,
-  unknown,
-  ;
-}
-
-enum ImagePriority {
-  low,
-  normal,
-  high,
-  critical,
-  ;
-}
-
-class LoadConfig {
-  final int? targetWidth;
-  final int? targetHeight;
-  final DecodeQuality quality;
-  final BoxFit fit;
-  final CachePolicy cachePolicy;
-  final ImagePriority priority;
-  final List<(String, String)> headers;
-  final BigInt timeoutSecs;
-  final int retryCount;
-
-  const LoadConfig({
-    this.targetWidth,
-    this.targetHeight,
-    required this.quality,
-    required this.fit,
-    required this.cachePolicy,
-    required this.priority,
-    required this.headers,
-    required this.timeoutSecs,
-    required this.retryCount,
-  });
-
-  static Future<LoadConfig> default_() =>
-      RustLib.instance.api.crateLoadConfigDefault();
-
-  @override
-  int get hashCode =>
-      targetWidth.hashCode ^
-      targetHeight.hashCode ^
-      quality.hashCode ^
-      fit.hashCode ^
-      cachePolicy.hashCode ^
-      priority.hashCode ^
-      headers.hashCode ^
-      timeoutSecs.hashCode ^
-      retryCount.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is LoadConfig &&
-          runtimeType == other.runtimeType &&
-          targetWidth == other.targetWidth &&
-          targetHeight == other.targetHeight &&
-          quality == other.quality &&
-          fit == other.fit &&
-          cachePolicy == other.cachePolicy &&
-          priority == other.priority &&
-          headers == other.headers &&
-          timeoutSecs == other.timeoutSecs &&
-          retryCount == other.retryCount;
+          imageCount == other.imageCount &&
+          totalMemoryBytes == other.totalMemoryBytes &&
+          averageMemoryPerImage == other.averageMemoryPerImage;
 }

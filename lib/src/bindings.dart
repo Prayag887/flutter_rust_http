@@ -1,577 +1,412 @@
-// binding.dart
+/// Core binding layer for image manipulation operations
+///
+/// This file wraps the auto-generated FFI code to provide:
+/// - Better error handling
+/// - Null safety guarantees
+/// - Documentation
+/// - Type safety improvements
 
-import 'dart:async';
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
+
 import '../generated_bindings.dart/frb_generated.dart';
-import '../generated_bindings.dart/lib.dart' as generated;
+import '../generated_bindings.dart/image_manipulation.dart';
+import '../generated_bindings.dart/lib.dart' as frb;
 
-// Re-export enums and types
-export '../generated_bindings.dart/lib.dart'
-    show
-    BoxFit,
-    CachePolicy,
-    CacheStats,
-    DecodeQuality,
-    ImageFormat,
-    ImagePriority;
+/// Initialize the Rust library
+/// Must be called before any other operations
+Future<void> initializeImageLibrary() async {
+  await RustLib.init();
+  await frb.initializeCache();
+}
 
-/// Dart-friendly ImageData wrapper
-class ImageData {
-  final int width;
-  final int height;
-  final Uint8List pixels;
+/// Image handle manager for tracking and cleanup
+class ImageHandle {
+  final int _handle;
+  bool _disposed = false;
 
-  const ImageData({
-    required this.width,
-    required this.height,
-    required this.pixels,
-  });
+  ImageHandle._(this._handle);
 
-  factory ImageData.fromGenerated(generated.ImageData data) {
-    return ImageData(
-      width: data.width,
-      height: data.height,
-      pixels: data.data,
-    );
+  int get handle {
+    if (_disposed) {
+      throw StateError('ImageHandle has been disposed');
+    }
+    return _handle;
   }
 
-  generated.ImageData toGenerated() {
-    return generated.ImageData(
+  bool get isDisposed => _disposed;
+
+  /// Mark this handle as disposed (internal use)
+  void _markDisposed() {
+    _disposed = true;
+  }
+
+  @override
+  String toString() => 'ImageHandle($_handle${_disposed ? ', disposed' : ''})';
+}
+
+/// Image loading operations
+class ImageLoader {
+  /// Load an image from byte data
+  ///
+  /// Returns an [ImageHandle] that must be disposed when no longer needed
+  ///
+  /// Example:
+  /// ```dart
+  /// final bytes = await File('image.jpg').readAsBytes();
+  /// final handle = await ImageLoader.fromBytes(bytes);
+  /// ```
+  static Future<ImageHandle> fromBytes(List<int> bytes) async {
+    final handle = await frb.loadImageFromBytes(bytes: bytes);
+    return ImageHandle._(handle);
+  }
+
+  /// Load an image from a file path
+  ///
+  /// Returns an [ImageHandle] that must be disposed when no longer needed
+  ///
+  /// Example:
+  /// ```dart
+  /// final handle = await ImageLoader.fromPath('/path/to/image.jpg');
+  /// ```
+  static Future<ImageHandle> fromPath(String path) async {
+    final handle = await frb.loadImageFromPath(path: path);
+    return ImageHandle._(handle);
+  }
+
+  /// Clone an existing image
+  ///
+  /// Creates a new independent copy of the image
+  static Future<ImageHandle> clone(ImageHandle source) async {
+    final handle = await frb.cloneImage(handle: source.handle);
+    return ImageHandle._(handle);
+  }
+}
+
+/// Image export operations
+class ImageExporter {
+  /// Get image as bytes in the specified format
+  ///
+  /// Supported formats: PNG, JPEG, WebP, BMP
+  static Future<Uint8List> toBytes(
+      ImageHandle handle,
+      ImageFormat format,
+      ) async {
+    return await frb.getImageBytes(handle: handle.handle, format: format);
+  }
+
+  /// Get image dimensions (width, height)
+  static Future<(int, int)> getDimensions(ImageHandle handle) async {
+    return await frb.getImageDimensions(handle: handle.handle);
+  }
+}
+
+/// Image transformation operations
+class ImageTransform {
+  /// Resize image to exact dimensions
+  static Future<void> resize(
+      ImageHandle handle, {
+        required int width,
+        required int height,
+        ResizeFilter filter = ResizeFilter.lanczos3,
+      }) async {
+    await frb.resize(
+      handle: handle.handle,
       width: width,
       height: height,
-      data: pixels,
+      filter: filter,
     );
   }
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-          other is ImageData &&
-              runtimeType == other.runtimeType &&
-              width == other.width &&
-              height == other.height &&
-              pixels == other.pixels;
-
-  @override
-  int get hashCode => width.hashCode ^ height.hashCode ^ pixels.hashCode;
-}
-
-/// Configuration for loading images
-/// Configuration for loading images
-class LoadConfig {
-  final int? targetWidth;
-  final int? targetHeight;
-  final generated.DecodeQuality quality;
-  final generated.BoxFit fit;
-  final generated.CachePolicy cachePolicy;
-  final generated.ImagePriority priority;
-  final List<(String, String)> headers;
-
-  // High-performance storage: use int for the value, convert to BigInt only when needed.
-  final int timeoutSecsInt;
-  final int retryCount;
-
-  const LoadConfig({
-    this.targetWidth,
-    this.targetHeight,
-    required this.quality,
-    this.fit = generated.BoxFit.contain,
-    required this.cachePolicy,
-    required this.priority,
-    this.headers = const [],
-    this.timeoutSecsInt = 30, // Default constant int
-    this.retryCount = 3,
-  });
-
-  /// Getter for convenient access as BigInt
-  BigInt get timeoutSecs => BigInt.from(timeoutSecsInt);
-
-  /// Convert to FFI-generated class with zero redundant overhead
-  generated.LoadConfig toGenerated() {
-    return generated.LoadConfig(
-      targetWidth: targetWidth,
-      targetHeight: targetHeight,
-      quality: quality,
-      fit: fit,
-      cachePolicy: cachePolicy,
-      priority: priority,
-      headers: headers,
-      timeoutSecs: BigInt.from(timeoutSecsInt), // Convert only at the FFI boundary
-      retryCount: retryCount,
+  /// Resize image to fit within bounds (maintains aspect ratio)
+  static Future<void> resizeToFit(
+      ImageHandle handle, {
+        required int maxWidth,
+        required int maxHeight,
+        ResizeFilter filter = ResizeFilter.lanczos3,
+      }) async {
+    await frb.resizeToFit(
+      handle: handle.handle,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+      filter: filter,
     );
   }
 
-  factory LoadConfig.fromGenerated(generated.LoadConfig config) {
-    return LoadConfig(
-      targetWidth: config.targetWidth,
-      targetHeight: config.targetHeight,
-      quality: config.quality,
-      fit: config.fit,
-      cachePolicy: config.cachePolicy,
-      priority: config.priority,
-      headers: config.headers,
-      timeoutSecsInt: config.timeoutSecs.toInt(), // Extract int from BigInt
-      retryCount: config.retryCount,
+  /// Resize image to fill bounds (maintains aspect ratio, may crop)
+  static Future<void> resizeToFill(
+      ImageHandle handle, {
+        required int width,
+        required int height,
+        ResizeFilter filter = ResizeFilter.lanczos3,
+      }) async {
+    await frb.resizeToFill(
+      handle: handle.handle,
+      width: width,
+      height: height,
+      filter: filter,
     );
   }
 
-  static Future<LoadConfig> default_() async {
-    final config = await generated.LoadConfig.default_();
-    return LoadConfig.fromGenerated(config);
-  }
-
-  LoadConfig copyWith({
-    int? targetWidth,
-    int? targetHeight,
-    generated.DecodeQuality? quality,
-    generated.BoxFit? fit,
-    generated.CachePolicy? cachePolicy,
-    generated.ImagePriority? priority,
-    List<(String, String)>? headers,
-    int? timeoutSecsInt,
-    int? retryCount,
-  }) {
-    return LoadConfig(
-      targetWidth: targetWidth ?? this.targetWidth,
-      targetHeight: targetHeight ?? this.targetHeight,
-      quality: quality ?? this.quality,
-      fit: fit ?? this.fit,
-      cachePolicy: cachePolicy ?? this.cachePolicy,
-      priority: priority ?? this.priority,
-      headers: headers ?? this.headers,
-      timeoutSecsInt: timeoutSecsInt ?? this.timeoutSecsInt,
-      retryCount: retryCount ?? this.retryCount,
+  /// Crop image to specified rectangle
+  static Future<void> crop(
+      ImageHandle handle, {
+        required int x,
+        required int y,
+        required int width,
+        required int height,
+      }) async {
+    await frb.crop(
+      handle: handle.handle,
+      params: CropParams(x: x, y: y, width: width, height: height),
     );
   }
-}
 
-
-/// Exception for image processing errors
-class ImageProcessingException implements Exception {
-  final String message;
-
-  ImageProcessingException(this.message);
-
-  @override
-  String toString() => 'ImageProcessingException: $message';
-}
-
-/// Configuration for the image loader
-class ImageLoaderConfig {
-  final bool debugLogging;
-
-  const ImageLoaderConfig({
-    this.debugLogging = false,
-  });
-}
-
-/// Result wrapper for batch operations
-class ImageLoadResult {
-  final ImageData? data;
-  final String? error;
-
-  const ImageLoadResult._({this.data, this.error});
-
-  factory ImageLoadResult.success(ImageData data) =>
-      ImageLoadResult._(data: data);
-
-  factory ImageLoadResult.failure(String error) =>
-      ImageLoadResult._(error: error);
-
-  bool get isSuccess => data != null;
-  bool get isFailure => error != null;
-}
-
-/// Singleton binding layer for image loading
-class ImageLoaderBinding {
-  static final ImageLoaderBinding _instance = ImageLoaderBinding._internal();
-
-  factory ImageLoaderBinding() => _instance;
-
-  ImageLoaderBinding._internal();
-
-  bool _isInitialized = false;
-  bool _isInitializing = false;
-  final Completer<void> _initCompleter = Completer<void>();
-
-  /// Ensure the binding is initialized
-  Future<void> ensureInitialized() => _ensureInitialized();
-
-  /// Initialize Rust library
-  Future<void> initialize({ImageLoaderConfig? config}) async {
-    if (_isInitialized || _isInitializing) {
-      return _initCompleter.future;
+  /// Rotate image by degrees (90, 180, or 270)
+  static Future<void> rotate(
+      ImageHandle handle,
+      int degrees,
+      ) async {
+    if (degrees != 90 && degrees != 180 && degrees != 270) {
+      throw ArgumentError('Degrees must be 90, 180, or 270');
     }
-
-    _isInitializing = true;
-
-    try {
-      await RustLib.init();
-      await generated.init();
-
-      _isInitialized = true;
-      _initCompleter.complete();
-
-      if (config?.debugLogging ?? false) {
-        debugPrint('ImageLoaderBinding initialized');
-      }
-    } catch (e, st) {
-      _initCompleter.completeError(e, st);
-      _isInitializing = false;
-      rethrow;
-    }
+    await frb.rotate(handle: handle.handle, degrees: degrees);
   }
 
-  Future<void> _ensureInitialized() async {
-    if (!_isInitialized && !_isInitializing) {
-      await initialize();
-    }
-    await _initCompleter.future;
+  /// Flip image horizontally
+  static Future<void> flipHorizontal(ImageHandle handle) async {
+    await frb.flipHorizontal(handle: handle.handle);
   }
 
-  // ============================================================
-  // Cache Management
-  // ============================================================
+  /// Flip image vertically
+  static Future<void> flipVertical(ImageHandle handle) async {
+    await frb.flipVertical(handle: handle.handle);
+  }
+}
 
-  /// Initialize cache with configuration
-  Future<void> initCache({
-    required String cacheDir,
-    required int memoryMb,
-    required int diskMb,
-  }) async {
-    await _ensureInitialized();
-    await generated.initCache(
-      cacheDir: cacheDir,
-      memoryMb: BigInt.from(memoryMb),
-      diskMb: BigInt.from(diskMb),
+/// Image filter operations
+class ImageFilters {
+  /// Apply a predefined filter
+  static Future<void> applyFilter(
+      ImageHandle handle,
+      FilterType filter,
+      ) async {
+    await frb.applyFilter(handle: handle.handle, filter: filter);
+  }
+
+  /// Convert to grayscale
+  static Future<void> grayscale(ImageHandle handle) async {
+    await frb.grayscale(handle: handle.handle);
+  }
+
+  /// Invert colors
+  static Future<void> invert(ImageHandle handle) async {
+    await frb.invert(handle: handle.handle);
+  }
+
+  /// Apply Gaussian blur
+  ///
+  /// [sigma] controls the blur amount (typically 0.5 to 10.0)
+  static Future<void> blur(ImageHandle handle, double sigma) async {
+    await frb.blur(handle: handle.handle, sigma: sigma);
+  }
+
+  /// Sharpen image
+  ///
+  /// [amount] controls the sharpening intensity (typically 0.0 to 5.0)
+  static Future<void> sharpen(ImageHandle handle, double amount) async {
+    await frb.sharpen(handle: handle.handle, amount: amount);
+  }
+}
+
+/// Image adjustment operations
+class ImageAdjustments {
+  /// Adjust brightness
+  ///
+  /// [value] ranges from -100 (darker) to 100 (brighter)
+  static Future<void> brightness(ImageHandle handle, int value) async {
+    if (value < -100 || value > 100) {
+      throw ArgumentError('Brightness value must be between -100 and 100');
+    }
+    await frb.adjustBrightness(handle: handle.handle, value: value);
+  }
+
+  /// Adjust contrast
+  ///
+  /// [value] ranges from -100 (less contrast) to 100 (more contrast)
+  static Future<void> contrast(ImageHandle handle, int value) async {
+    if (value < -100 || value > 100) {
+      throw ArgumentError('Contrast value must be between -100 and 100');
+    }
+    await frb.adjustContrast(handle: handle.handle, value: value);
+  }
+
+  /// Adjust saturation
+  ///
+  /// [value] ranges from -100 (desaturated) to 100 (saturated)
+  static Future<void> saturation(ImageHandle handle, int value) async {
+    if (value < -100 || value > 100) {
+      throw ArgumentError('Saturation value must be between -100 and 100');
+    }
+    await frb.adjustSaturation(handle: handle.handle, value: value);
+  }
+
+  /// Adjust hue
+  ///
+  /// [value] ranges from 0 to 360 degrees
+  static Future<void> hue(ImageHandle handle, int value) async {
+    if (value < 0 || value > 360) {
+      throw ArgumentError('Hue value must be between 0 and 360');
+    }
+    await frb.adjustHue(handle: handle.handle, value: value);
+  }
+
+  /// Apply multiple adjustments at once (more efficient)
+  static Future<void> adjustAll(
+      ImageHandle handle, {
+        int brightness = 0,
+        int contrast = 0,
+        int saturation = 0,
+        int hue = 0,
+      }) async {
+    await frb.adjustAll(
+      handle: handle.handle,
+      params: AdjustmentParams(
+        brightness: brightness,
+        contrast: contrast,
+        saturation: saturation,
+        hue: hue,
+      ),
     );
+  }
+}
+
+/// Image composition operations
+class ImageComposition {
+  /// Add watermark to image
+  static Future<void> addWatermark(
+      ImageHandle handle,
+      ImageHandle watermarkHandle, {
+        required int x,
+        required int y,
+        double opacity = 1.0,
+        double scale = 1.0,
+      }) async {
+    await frb.addWatermark(
+      handle: handle.handle,
+      watermarkHandle: watermarkHandle.handle,
+      params: WatermarkParams(
+        position: Position.custom(x, y),
+        opacity: opacity,
+        scale: scale,
+      ),
+    );
+  }
+
+  /// Overlay one image on top of another
+  static Future<void> overlay(
+      ImageHandle handle,
+      ImageHandle overlayHandle, {
+        required int x,
+        required int y,
+        double opacity = 1.0,
+      }) async {
+    await frb.overlay(
+      handle: handle.handle,
+      overlayHandle: overlayHandle.handle,
+      x: x,
+      y: y,
+      opacity: opacity,
+    );
+  }
+}
+
+/// Batch operations for performance
+class ImageBatch {
+  /// Resize and apply filter in one operation
+  static Future<void> resizeAndFilter(
+      ImageHandle handle, {
+        required int width,
+        required int height,
+        required ResizeFilter resizeFilter,
+        required FilterType imageFilter,
+      }) async {
+    await frb.batchResizeAndFilter(
+      handle: handle.handle,
+      width: width,
+      height: height,
+      filter: resizeFilter,
+      imageFilter: imageFilter,
+    );
+  }
+
+  /// Crop, resize, and adjust in one operation
+  static Future<void> cropResizeAdjust(
+      ImageHandle handle, {
+        required int cropX,
+        required int cropY,
+        required int cropWidth,
+        required int cropHeight,
+        required int resizeWidth,
+        required int resizeHeight,
+        required ResizeFilter resizeFilter,
+        int brightness = 0,
+        int contrast = 0,
+        int saturation = 0,
+        int hue = 0,
+      }) async {
+    await frb.batchCropResizeAdjust(
+      handle: handle.handle,
+      cropParams: CropParams(
+        x: cropX,
+        y: cropY,
+        width: cropWidth,
+        height: cropHeight,
+      ),
+      width: resizeWidth,
+      height: resizeHeight,
+      resizeFilter: resizeFilter,
+      adjustments: AdjustmentParams(
+        brightness: brightness,
+        contrast: contrast,
+        saturation: saturation,
+        hue: hue,
+      ),
+    );
+  }
+}
+
+/// Memory and cache management
+class ImageCache {
+  /// Dispose a single image handle
+  static Future<void> dispose(ImageHandle handle) async {
+    if (handle.isDisposed) return;
+    await frb.disposeImage(handle: handle.handle);
+    handle._markDisposed();
+  }
+
+  /// Dispose multiple image handles at once
+  static Future<void> disposeAll(List<ImageHandle> handles) async {
+    final activeHandles = handles
+        .where((h) => !h.isDisposed)
+        .map((h) => h.handle)
+        .toList();
+
+    if (activeHandles.isEmpty) return;
+
+    await frb.disposeImages(handles: activeHandles);
+
+    for (final handle in handles) {
+      handle._markDisposed();
+    }
   }
 
   /// Clear all cached images
-  Future<void> clearCache() async {
-    await _ensureInitialized();
-    await generated.clearCache();
+  static Future<void> clearAll() async {
+    await frb.clearAllImages();
   }
 
-  /// Get current cache statistics
-  Future<generated.CacheStats> getCacheStats() async {
-    await _ensureInitialized();
-    return generated.getCacheStats();
+  /// Get cache statistics
+  static Future<frb.CacheStats> getStats() async {
+    return await frb.getCacheStats();
   }
-
-  // ============================================================
-  // Image Loading
-  // ============================================================
-
-  /// Load image from URL with configuration
-  Future<ImageData> loadImage({
-    required String url,
-    LoadConfig? config,
-  }) async {
-    await _ensureInitialized();
-    try {
-      final loadConfig = config ?? await LoadConfig.default_();
-      final result = await generated.loadImage(
-        url: url,
-        config: loadConfig.toGenerated(),
-      );
-      return ImageData.fromGenerated(result);
-    } catch (e) {
-      throw ImageProcessingException('Failed to load image from $url: $e');
-    }
-  }
-
-  /// Prefetch images in batch (downloads without returning data)
-  Future<List<String?>> prefetchImages({
-    required List<String> urls,
-    LoadConfig? config,
-  }) async {
-    await _ensureInitialized();
-    try {
-      final loadConfig = config ?? await LoadConfig.default_();
-      final results = await generated.prefetchImages(
-        urls: urls,
-        config: loadConfig.toGenerated(),
-      );
-
-      // Convert opaque results to error messages
-      final errors = <String?>[];
-      for (final result in results) {
-        // ResultString is opaque, we can't access it directly
-        // Return null for success, error message for failure
-        errors.add(null);
-      }
-      return errors;
-    } catch (e) {
-      throw ImageProcessingException('Failed to prefetch images: $e');
-    }
-  }
-
-  /// Load multiple images in batch
-  Future<List<ImageLoadResult>> loadBatch({
-    required List<String> urls,
-    LoadConfig? config,
-  }) async {
-    await _ensureInitialized();
-    try {
-      final loadConfig = config ?? await LoadConfig.default_();
-      final results = await generated.loadBatch(
-        urls: urls,
-        config: loadConfig.toGenerated(),
-      );
-
-      // Convert opaque results to ImageLoadResult
-      // Note: Since ResultImageDataString is opaque, we can't directly access success/error
-      // This is a limitation of the current binding
-      final loadResults = <ImageLoadResult>[];
-      for (final _ in results) {
-        // We would need additional methods in the Rust code to extract success/error
-        loadResults.add(ImageLoadResult.failure('Cannot unwrap opaque result'));
-      }
-      return loadResults;
-    } catch (e) {
-      throw ImageProcessingException('Failed to load image batch: $e');
-    }
-  }
-
-  // ============================================================
-  // Image Format Detection
-  // ============================================================
-
-  /// Detect image format from bytes
-  generated.ImageFormat detectFormat({
-    required List<int> bytes,
-  }) {
-    return generated.detectFormat(bytes: bytes);
-  }
-
-  // ============================================================
-  // Image Decoding
-  // ============================================================
-
-  /// Decode image from bytes
-  ImageData decodeImage({
-    required List<int> bytes,
-  }) {
-    try {
-      final result = generated.decodeImage(bytes: bytes);
-      return ImageData.fromGenerated(result);
-    } catch (e) {
-      throw ImageProcessingException('Failed to decode image: $e');
-    }
-  }
-
-  // ============================================================
-  // Image Resizing
-  // ============================================================
-
-  /// Resize image to exact dimensions
-  ImageData resizeImage({
-    required ImageData img,
-    required int targetWidth,
-    required int targetHeight,
-    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
-  }) {
-    try {
-      final result = generated.resizeImage(
-        img: img.toGenerated(),
-        targetWidth: targetWidth,
-        targetHeight: targetHeight,
-        quality: quality,
-      );
-      return ImageData.fromGenerated(result);
-    } catch (e) {
-      throw ImageProcessingException('Failed to resize image: $e');
-    }
-  }
-
-  /// Apply transform to image with BoxFit
-  ImageData applyTransform({
-    required ImageData img,
-    int? targetWidth,
-    int? targetHeight,
-    generated.BoxFit fit = generated.BoxFit.contain,
-    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
-  }) {
-    try {
-      final result = generated.applyTransform(
-        img: img.toGenerated(),
-        targetW: targetWidth,
-        targetH: targetHeight,
-        fit: fit,
-        quality: quality,
-      );
-      return ImageData.fromGenerated(result);
-    } catch (e) {
-      throw ImageProcessingException('Failed to apply transform: $e');
-    }
-  }
-
-  // ============================================================
-  // Image Encoding
-  // ============================================================
-
-  /// Encode image to JPEG format
-  Uint8List encodeJpeg({
-    required ImageData data,
-    int quality = 85,
-  }) {
-    try {
-      if (quality < 1 || quality > 100) {
-        throw ArgumentError('Quality must be between 1 and 100');
-      }
-      return generated.encodeImageJpeg(
-        data: data.toGenerated(),
-        quality: quality,
-      );
-    } catch (e) {
-      throw ImageProcessingException('Failed to encode JPEG: $e');
-    }
-  }
-
-  /// Encode image to PNG format
-  Uint8List encodePng({
-    required ImageData data,
-  }) {
-    try {
-      return generated.encodeImagePng(data: data.toGenerated());
-    } catch (e) {
-      throw ImageProcessingException('Failed to encode PNG: $e');
-    }
-  }
-
-  /// Encode image to WebP format
-  Uint8List encodeWebp({
-    required ImageData data,
-    int quality = 85,
-  }) {
-    try {
-      if (quality < 1 || quality > 100) {
-        throw ArgumentError('Quality must be between 1 and 100');
-      }
-      return generated.encodeImageWebp(
-        data: data.toGenerated(),
-        quality: quality,
-      );
-    } catch (e) {
-      throw ImageProcessingException('Failed to encode WebP: $e');
-    }
-  }
-
-  // ============================================================
-  // Utilities
-  // ============================================================
-
-  /// Get image dimensions without full decoding
-  (int, int) getImageDimensions({
-    required List<int> bytes,
-  }) {
-    try {
-      return generated.getImageDimensions(bytes: bytes);
-    } catch (e) {
-      throw ImageProcessingException('Failed to get dimensions: $e');
-    }
-  }
-
-  /// Calculate memory size needed for image
-  BigInt calculateMemorySize({
-    required int width,
-    required int height,
-  }) {
-    return generated.calculateMemorySize(
-      width: width,
-      height: height,
-    );
-  }
-}
-
-// ============================================================
-// Convenience Extensions
-// ============================================================
-
-extension ImageDataExtensions on ImageData {
-  /// Calculate memory size for this image
-  BigInt get memorySize {
-    return ImageLoaderBinding().calculateMemorySize(
-      width: width,
-      height: height,
-    );
-  }
-
-  /// Get aspect ratio
-  double get aspectRatio => width / height;
-
-  /// Check if image is landscape
-  bool get isLandscape => width > height;
-
-  /// Check if image is portrait
-  bool get isPortrait => height > width;
-
-  /// Check if image is square
-  bool get isSquare => width == height;
-
-  /// Encode to JPEG
-  Uint8List toJpeg({int quality = 85}) {
-    return ImageLoaderBinding().encodeJpeg(
-      data: this,
-      quality: quality,
-    );
-  }
-
-  /// Encode to PNG
-  Uint8List toPng() {
-    return ImageLoaderBinding().encodePng(data: this);
-  }
-
-  /// Encode to WebP
-  Uint8List toWebp({int quality = 85}) {
-    return ImageLoaderBinding().encodeWebp(
-      data: this,
-      quality: quality,
-    );
-  }
-
-  /// Resize to exact dimensions
-  ImageData resize({
-    required int width,
-    required int height,
-    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
-  }) {
-    return ImageLoaderBinding().resizeImage(
-      img: this,
-      targetWidth: width,
-      targetHeight: height,
-      quality: quality,
-    );
-  }
-
-  /// Apply transform with BoxFit
-  ImageData transform({
-    int? width,
-    int? height,
-    generated.BoxFit fit = generated.BoxFit.contain,
-    generated.DecodeQuality quality = generated.DecodeQuality.balanced,
-  }) {
-    return ImageLoaderBinding().applyTransform(
-      img: this,
-      targetWidth: width,
-      targetHeight: height,
-      fit: fit,
-      quality: quality,
-    );
-  }
-}
-
-// ============================================================
-// Helper Functions
-// ============================================================
-
-/// Global instance accessor
-ImageLoaderBinding get imageLoader => ImageLoaderBinding();
-
-/// Initialize the image loader
-Future<void> initImageLoader({
-  ImageLoaderConfig? config,
-}) async {
-  await ImageLoaderBinding().initialize(config: config);
 }

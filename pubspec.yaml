@@ -4,7 +4,7 @@ version: 0.1.0
 homepage: https://github.com/Prayag887/flutter_rust_http
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"  # Updated for Dart 3.0+
+  sdk: '>=3.3.0 <4.0.0'  # Updated for Dart 3.0+
   flutter: ">=3.10.0"  # Updated to support Dart 3.0+
 
 dependencies:
@@ -13,22 +13,7 @@ dependencies:
 
   # Generated Rust bindings
   flutter_rust_bridge: ^2.11.1
-
-  # Networking
-  http: ^1.1.0
-
-  # Storage & caching
-  path_provider: ^2.1.0
-  sqflite: ^2.3.0
-  crypto: ^3.0.3
-
-  # Device info for adaptive behavior
-  device_info_plus: ^9.1.0
-  battery_plus: ^5.0.0
-  connectivity_plus: ^5.0.0
-
-  # Utilities
-  collection: ^1.18.0
+  freezed_annotation: ^2.4.1
 
 dev_dependencies:
   flutter_test:
@@ -36,6 +21,7 @@ dev_dependencies:
   flutter_lints: ^3.0.0
   # Add build_runner for code generation if needed
   build_runner: ^2.4.8
+  freezed: ^2.4.6
 
 flutter:
   plugin:

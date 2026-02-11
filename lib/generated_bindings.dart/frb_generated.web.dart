@@ -3,248 +3,350 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
-
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
 import 'dart:async';
 import 'dart:convert';
 import 'frb_generated.dart';
+import 'image_manipulation.dart';
 import 'lib.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
 
+abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
+  RustLibApiImplPlatform({
+    required super.handler,
+    required super.wire,
+    required super.generalizedFrbRustBinding,
+    required super.portManager,
+  });
 
+  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ImageCachePtr =>
+      wire.rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache;
 
+  @protected
+  AnyhowException dco_decode_AnyhowException(dynamic raw);
 
-                abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
-                  RustLibApiImplPlatform({
-                    required super.handler,
-                    required super.wire,
-                    required super.generalizedFrbRustBinding,
-                    required super.portManager,
-                  });
+  @protected
+  ImageCache
+      dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          dynamic raw);
 
-                  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResultImageDataStringPtr => wire.rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString;
+  @protected
+  ImageCache
+      dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          dynamic raw);
 
-CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResultStringPtr => wire.rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString;
+  @protected
+  ImageCache
+      dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          dynamic raw);
 
+  @protected
+  ImageCache
+      dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          dynamic raw);
 
+  @protected
+  String dco_decode_String(dynamic raw);
 
-                  @protected ResultImageDataString dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(dynamic raw);
+  @protected
+  AdjustmentParams dco_decode_adjustment_params(dynamic raw);
 
-@protected ResultString dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(dynamic raw);
+  @protected
+  AdjustmentParams dco_decode_box_autoadd_adjustment_params(dynamic raw);
 
-@protected ResultImageDataString dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(dynamic raw);
+  @protected
+  CropParams dco_decode_box_autoadd_crop_params(dynamic raw);
 
-@protected ResultString dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(dynamic raw);
+  @protected
+  WatermarkParams dco_decode_box_autoadd_watermark_params(dynamic raw);
 
-@protected String dco_decode_String(dynamic raw);
+  @protected
+  CacheStats dco_decode_cache_stats(dynamic raw);
 
-@protected ImageData dco_decode_box_autoadd_image_data(dynamic raw);
+  @protected
+  CropParams dco_decode_crop_params(dynamic raw);
 
-@protected LoadConfig dco_decode_box_autoadd_load_config(dynamic raw);
+  @protected
+  double dco_decode_f_32(dynamic raw);
 
-@protected int dco_decode_box_autoadd_u_32(dynamic raw);
+  @protected
+  FilterType dco_decode_filter_type(dynamic raw);
 
-@protected BoxFit dco_decode_box_fit(dynamic raw);
+  @protected
+  int dco_decode_i_32(dynamic raw);
 
-@protected CachePolicy dco_decode_cache_policy(dynamic raw);
+  @protected
+  ImageFormat dco_decode_image_format(dynamic raw);
 
-@protected CacheStats dco_decode_cache_stats(dynamic raw);
+  @protected
+  List<int> dco_decode_list_prim_u_32_loose(dynamic raw);
 
-@protected DecodeQuality dco_decode_decode_quality(dynamic raw);
+  @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
 
-@protected int dco_decode_i_32(dynamic raw);
+  @protected
+  List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
-@protected ImageData dco_decode_image_data(dynamic raw);
+  @protected
+  Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
-@protected ImageFormat dco_decode_image_format(dynamic raw);
+  @protected
+  Position dco_decode_position(dynamic raw);
 
-@protected ImagePriority dco_decode_image_priority(dynamic raw);
+  @protected
+  (int, int) dco_decode_record_u_32_u_32(dynamic raw);
 
-@protected List<ResultImageDataString> dco_decode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(dynamic raw);
+  @protected
+  ResizeFilter dco_decode_resize_filter(dynamic raw);
 
-@protected List<ResultString> dco_decode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(dynamic raw);
+  @protected
+  int dco_decode_u_32(dynamic raw);
 
-@protected List<String> dco_decode_list_String(dynamic raw);
+  @protected
+  int dco_decode_u_8(dynamic raw);
 
-@protected List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
+  @protected
+  void dco_decode_unit(dynamic raw);
 
-@protected Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+  @protected
+  BigInt dco_decode_usize(dynamic raw);
 
-@protected List<(String,String)> dco_decode_list_record_string_string(dynamic raw);
+  @protected
+  WatermarkParams dco_decode_watermark_params(dynamic raw);
 
-@protected LoadConfig dco_decode_load_config(dynamic raw);
+  @protected
+  AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
-@protected int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+  @protected
+  ImageCache
+      sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          SseDeserializer deserializer);
 
-@protected (String,String) dco_decode_record_string_string(dynamic raw);
+  @protected
+  ImageCache
+      sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          SseDeserializer deserializer);
 
-@protected (int,int) dco_decode_record_u_32_u_32(dynamic raw);
+  @protected
+  ImageCache
+      sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          SseDeserializer deserializer);
 
-@protected int dco_decode_u_32(dynamic raw);
+  @protected
+  ImageCache
+      sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          SseDeserializer deserializer);
 
-@protected BigInt dco_decode_u_64(dynamic raw);
+  @protected
+  String sse_decode_String(SseDeserializer deserializer);
 
-@protected int dco_decode_u_8(dynamic raw);
+  @protected
+  AdjustmentParams sse_decode_adjustment_params(SseDeserializer deserializer);
 
-@protected void dco_decode_unit(dynamic raw);
+  @protected
+  AdjustmentParams sse_decode_box_autoadd_adjustment_params(
+      SseDeserializer deserializer);
 
-@protected BigInt dco_decode_usize(dynamic raw);
+  @protected
+  CropParams sse_decode_box_autoadd_crop_params(SseDeserializer deserializer);
 
-@protected ResultImageDataString sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(SseDeserializer deserializer);
+  @protected
+  WatermarkParams sse_decode_box_autoadd_watermark_params(
+      SseDeserializer deserializer);
 
-@protected ResultString sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(SseDeserializer deserializer);
+  @protected
+  CacheStats sse_decode_cache_stats(SseDeserializer deserializer);
 
-@protected ResultImageDataString sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(SseDeserializer deserializer);
+  @protected
+  CropParams sse_decode_crop_params(SseDeserializer deserializer);
 
-@protected ResultString sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(SseDeserializer deserializer);
+  @protected
+  double sse_decode_f_32(SseDeserializer deserializer);
 
-@protected String sse_decode_String(SseDeserializer deserializer);
+  @protected
+  FilterType sse_decode_filter_type(SseDeserializer deserializer);
 
-@protected ImageData sse_decode_box_autoadd_image_data(SseDeserializer deserializer);
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
 
-@protected LoadConfig sse_decode_box_autoadd_load_config(SseDeserializer deserializer);
+  @protected
+  ImageFormat sse_decode_image_format(SseDeserializer deserializer);
 
-@protected int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+  @protected
+  List<int> sse_decode_list_prim_u_32_loose(SseDeserializer deserializer);
 
-@protected BoxFit sse_decode_box_fit(SseDeserializer deserializer);
+  @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
 
-@protected CachePolicy sse_decode_cache_policy(SseDeserializer deserializer);
+  @protected
+  List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
-@protected CacheStats sse_decode_cache_stats(SseDeserializer deserializer);
+  @protected
+  Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
-@protected DecodeQuality sse_decode_decode_quality(SseDeserializer deserializer);
+  @protected
+  Position sse_decode_position(SseDeserializer deserializer);
 
-@protected int sse_decode_i_32(SseDeserializer deserializer);
+  @protected
+  (int, int) sse_decode_record_u_32_u_32(SseDeserializer deserializer);
 
-@protected ImageData sse_decode_image_data(SseDeserializer deserializer);
+  @protected
+  ResizeFilter sse_decode_resize_filter(SseDeserializer deserializer);
 
-@protected ImageFormat sse_decode_image_format(SseDeserializer deserializer);
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer);
 
-@protected ImagePriority sse_decode_image_priority(SseDeserializer deserializer);
+  @protected
+  int sse_decode_u_8(SseDeserializer deserializer);
 
-@protected List<ResultImageDataString> sse_decode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(SseDeserializer deserializer);
+  @protected
+  void sse_decode_unit(SseDeserializer deserializer);
 
-@protected List<ResultString> sse_decode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(SseDeserializer deserializer);
+  @protected
+  BigInt sse_decode_usize(SseDeserializer deserializer);
 
-@protected List<String> sse_decode_list_String(SseDeserializer deserializer);
+  @protected
+  WatermarkParams sse_decode_watermark_params(SseDeserializer deserializer);
 
-@protected List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
+  @protected
+  bool sse_decode_bool(SseDeserializer deserializer);
 
-@protected Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+  @protected
+  void sse_encode_AnyhowException(
+      AnyhowException self, SseSerializer serializer);
 
-@protected List<(String,String)> sse_decode_list_record_string_string(SseDeserializer deserializer);
+  @protected
+  void
+      sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          ImageCache self, SseSerializer serializer);
 
-@protected LoadConfig sse_decode_load_config(SseDeserializer deserializer);
+  @protected
+  void
+      sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          ImageCache self, SseSerializer serializer);
 
-@protected int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+  @protected
+  void
+      sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          ImageCache self, SseSerializer serializer);
 
-@protected (String,String) sse_decode_record_string_string(SseDeserializer deserializer);
+  @protected
+  void
+      sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          ImageCache self, SseSerializer serializer);
 
-@protected (int,int) sse_decode_record_u_32_u_32(SseDeserializer deserializer);
+  @protected
+  void sse_encode_String(String self, SseSerializer serializer);
 
-@protected int sse_decode_u_32(SseDeserializer deserializer);
+  @protected
+  void sse_encode_adjustment_params(
+      AdjustmentParams self, SseSerializer serializer);
 
-@protected BigInt sse_decode_u_64(SseDeserializer deserializer);
+  @protected
+  void sse_encode_box_autoadd_adjustment_params(
+      AdjustmentParams self, SseSerializer serializer);
 
-@protected int sse_decode_u_8(SseDeserializer deserializer);
+  @protected
+  void sse_encode_box_autoadd_crop_params(
+      CropParams self, SseSerializer serializer);
 
-@protected void sse_decode_unit(SseDeserializer deserializer);
+  @protected
+  void sse_encode_box_autoadd_watermark_params(
+      WatermarkParams self, SseSerializer serializer);
 
-@protected BigInt sse_decode_usize(SseDeserializer deserializer);
+  @protected
+  void sse_encode_cache_stats(CacheStats self, SseSerializer serializer);
 
-@protected bool sse_decode_bool(SseDeserializer deserializer);
+  @protected
+  void sse_encode_crop_params(CropParams self, SseSerializer serializer);
 
-@protected void sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(ResultImageDataString self, SseSerializer serializer);
+  @protected
+  void sse_encode_f_32(double self, SseSerializer serializer);
 
-@protected void sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(ResultString self, SseSerializer serializer);
+  @protected
+  void sse_encode_filter_type(FilterType self, SseSerializer serializer);
 
-@protected void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(ResultImageDataString self, SseSerializer serializer);
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
 
-@protected void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(ResultString self, SseSerializer serializer);
+  @protected
+  void sse_encode_image_format(ImageFormat self, SseSerializer serializer);
 
-@protected void sse_encode_String(String self, SseSerializer serializer);
+  @protected
+  void sse_encode_list_prim_u_32_loose(
+      List<int> self, SseSerializer serializer);
 
-@protected void sse_encode_box_autoadd_image_data(ImageData self, SseSerializer serializer);
+  @protected
+  void sse_encode_list_prim_u_32_strict(
+      Uint32List self, SseSerializer serializer);
 
-@protected void sse_encode_box_autoadd_load_config(LoadConfig self, SseSerializer serializer);
+  @protected
+  void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
-@protected void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+  @protected
+  void sse_encode_list_prim_u_8_strict(
+      Uint8List self, SseSerializer serializer);
 
-@protected void sse_encode_box_fit(BoxFit self, SseSerializer serializer);
+  @protected
+  void sse_encode_position(Position self, SseSerializer serializer);
 
-@protected void sse_encode_cache_policy(CachePolicy self, SseSerializer serializer);
+  @protected
+  void sse_encode_record_u_32_u_32((int, int) self, SseSerializer serializer);
 
-@protected void sse_encode_cache_stats(CacheStats self, SseSerializer serializer);
+  @protected
+  void sse_encode_resize_filter(ResizeFilter self, SseSerializer serializer);
 
-@protected void sse_encode_decode_quality(DecodeQuality self, SseSerializer serializer);
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer);
 
-@protected void sse_encode_i_32(int self, SseSerializer serializer);
+  @protected
+  void sse_encode_u_8(int self, SseSerializer serializer);
 
-@protected void sse_encode_image_data(ImageData self, SseSerializer serializer);
+  @protected
+  void sse_encode_unit(void self, SseSerializer serializer);
 
-@protected void sse_encode_image_format(ImageFormat self, SseSerializer serializer);
+  @protected
+  void sse_encode_usize(BigInt self, SseSerializer serializer);
 
-@protected void sse_encode_image_priority(ImagePriority self, SseSerializer serializer);
+  @protected
+  void sse_encode_watermark_params(
+      WatermarkParams self, SseSerializer serializer);
 
-@protected void sse_encode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(List<ResultImageDataString> self, SseSerializer serializer);
-
-@protected void sse_encode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(List<ResultString> self, SseSerializer serializer);
-
-@protected void sse_encode_list_String(List<String> self, SseSerializer serializer);
-
-@protected void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
-
-@protected void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
-
-@protected void sse_encode_list_record_string_string(List<(String,String)> self, SseSerializer serializer);
-
-@protected void sse_encode_load_config(LoadConfig self, SseSerializer serializer);
-
-@protected void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
-
-@protected void sse_encode_record_string_string((String,String) self, SseSerializer serializer);
-
-@protected void sse_encode_record_u_32_u_32((int,int) self, SseSerializer serializer);
-
-@protected void sse_encode_u_32(int self, SseSerializer serializer);
-
-@protected void sse_encode_u_64(BigInt self, SseSerializer serializer);
-
-@protected void sse_encode_u_8(int self, SseSerializer serializer);
-
-@protected void sse_encode_unit(void self, SseSerializer serializer);
-
-@protected void sse_encode_usize(BigInt self, SseSerializer serializer);
-
-@protected void sse_encode_bool(bool self, SseSerializer serializer);
-                }
-                
-
+  @protected
+  void sse_encode_bool(bool self, SseSerializer serializer);
+}
 
 // Section: wire_class
 
 class RustLibWire implements BaseWire {
-            RustLibWire.fromExternalLibrary(ExternalLibrary lib);
+  RustLibWire.fromExternalLibrary(ExternalLibrary lib);
 
-            void rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(int ptr) => wasmModule.rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(ptr);
+  void rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          int ptr) =>
+      wasmModule
+          .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+              ptr);
 
-void rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(int ptr) => wasmModule.rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(ptr);
+  void rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          int ptr) =>
+      wasmModule
+          .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+              ptr);
+}
 
-void rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(int ptr) => wasmModule.rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(ptr);
+@JS('wasm_bindgen')
+external RustLibWasmModule get wasmModule;
 
-void rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(int ptr) => wasmModule.rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(ptr);
-        }
-        @JS('wasm_bindgen') external RustLibWasmModule get wasmModule;
+@JS()
+@anonymous
+extension type RustLibWasmModule._(JSObject _) implements JSObject {
+  external void
+      rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          int ptr);
 
-        @JS() @anonymous extension type RustLibWasmModule._(JSObject _) implements JSObject {
-            external void rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(int ptr);
-
-external void rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(int ptr);
-
-external void rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(int ptr);
-
-external void rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(int ptr);
-        }
-        
+  external void
+      rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          int ptr);
+}

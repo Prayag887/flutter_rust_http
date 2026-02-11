@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'frb_generated.dart';
 import 'frb_generated.io.dart'
     if (dart.library.js_interop) 'frb_generated.web.dart';
+import 'image_manipulation.dart';
 import 'lib.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
@@ -25,6 +26,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
     ExternalLibrary? externalLibrary,
     bool forceSameCodegenVersion = true,
   }) async {
+    print('initializing rust init');
     await instance.initImpl(
       api: api,
       handler: handler,
@@ -68,84 +70,235 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.11.1';
 
   @override
-  int get rustContentHash => -1363338782;
+  int get rustContentHash => -2133987169;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
-    stem: 'glide_image',
+    stem: 'flutter_image_loader',
     ioDirectory: 'rust/target/release/',
     webPrefix: 'pkg/',
   );
 }
 
 abstract class RustLibApi extends BaseApi {
-  ImageData crateApplyTransform(
-      {required ImageData img,
-      int? targetW,
-      int? targetH,
-      required BoxFit fit,
-      required DecodeQuality quality});
+  Future<void> crateImageManipulationImageCacheAddWatermark(
+      {required ImageCache that,
+      required int handle,
+      required int watermarkHandle,
+      required WatermarkParams params});
 
-  BigInt crateCalculateMemorySize({required int width, required int height});
+  Future<void> crateImageManipulationImageCacheAdjustAll(
+      {required ImageCache that,
+      required int handle,
+      required AdjustmentParams params});
 
-  Future<void> crateClearCache();
+  Future<void> crateImageManipulationImageCacheAdjustBrightness(
+      {required ImageCache that, required int handle, required int value});
 
-  ImageData crateDecodeImage({required List<int> bytes});
+  Future<void> crateImageManipulationImageCacheAdjustContrast(
+      {required ImageCache that, required int handle, required int value});
 
-  ImageFormat crateDetectFormat({required List<int> bytes});
+  Future<void> crateImageManipulationImageCacheAdjustHue(
+      {required ImageCache that, required int handle, required int value});
 
-  Uint8List crateEncodeImageJpeg(
-      {required ImageData data, required int quality});
+  Future<void> crateImageManipulationImageCacheAdjustSaturation(
+      {required ImageCache that, required int handle, required int value});
 
-  Uint8List crateEncodeImagePng({required ImageData data});
+  Future<void> crateImageManipulationImageCacheApplyFilter(
+      {required ImageCache that,
+      required int handle,
+      required FilterType filter});
 
-  Uint8List crateEncodeImageWebp(
-      {required ImageData data, required int quality});
+  Future<void> crateImageManipulationImageCacheBlur(
+      {required ImageCache that, required int handle, required double sigma});
+
+  Future<void> crateImageManipulationImageCacheClearAll(
+      {required ImageCache that});
+
+  Future<int> crateImageManipulationImageCacheCloneImage(
+      {required ImageCache that, required int handle});
+
+  Future<void> crateImageManipulationImageCacheCrop(
+      {required ImageCache that,
+      required int handle,
+      required CropParams params});
+
+  Future<void> crateImageManipulationImageCacheFlipHorizontal(
+      {required ImageCache that, required int handle});
+
+  Future<void> crateImageManipulationImageCacheFlipVertical(
+      {required ImageCache that, required int handle});
+
+  Future<Uint8List> crateImageManipulationImageCacheGetBytes(
+      {required ImageCache that,
+      required int handle,
+      required ImageFormat format});
+
+  Future<(int, int)> crateImageManipulationImageCacheGetDimensions(
+      {required ImageCache that, required int handle});
+
+  Future<CacheStats> crateImageManipulationImageCacheGetStats(
+      {required ImageCache that});
+
+  Future<void> crateImageManipulationImageCacheGrayscale(
+      {required ImageCache that, required int handle});
+
+  Future<void> crateImageManipulationImageCacheInvert(
+      {required ImageCache that, required int handle});
+
+  Future<int> crateImageManipulationImageCacheLoadFromBytes(
+      {required ImageCache that, required List<int> bytes});
+
+  Future<int> crateImageManipulationImageCacheLoadFromPath(
+      {required ImageCache that, required String path});
+
+  Future<ImageCache> crateImageManipulationImageCacheNew();
+
+  Future<void> crateImageManipulationImageCacheOverlay(
+      {required ImageCache that,
+      required int handle,
+      required int overlayHandle,
+      required int x,
+      required int y,
+      required double opacity});
+
+  Future<void> crateImageManipulationImageCacheRemove(
+      {required ImageCache that, required int handle});
+
+  Future<void> crateImageManipulationImageCacheResize(
+      {required ImageCache that,
+      required int handle,
+      required int width,
+      required int height,
+      required ResizeFilter filter});
+
+  Future<void> crateImageManipulationImageCacheResizeToFill(
+      {required ImageCache that,
+      required int handle,
+      required int width,
+      required int height,
+      required ResizeFilter filter});
+
+  Future<void> crateImageManipulationImageCacheResizeToFit(
+      {required ImageCache that,
+      required int handle,
+      required int maxWidth,
+      required int maxHeight,
+      required ResizeFilter filter});
+
+  Future<void> crateImageManipulationImageCacheRotate(
+      {required ImageCache that, required int handle, required int degrees});
+
+  Future<void> crateImageManipulationImageCacheSharpen(
+      {required ImageCache that, required int handle, required double amount});
+
+  Future<void> crateAddWatermark(
+      {required int handle,
+      required int watermarkHandle,
+      required WatermarkParams params});
+
+  Future<void> crateAdjustAll(
+      {required int handle, required AdjustmentParams params});
+
+  Future<void> crateAdjustBrightness({required int handle, required int value});
+
+  Future<void> crateAdjustContrast({required int handle, required int value});
+
+  Future<void> crateAdjustHue({required int handle, required int value});
+
+  Future<void> crateAdjustSaturation({required int handle, required int value});
+
+  Future<AdjustmentParams> crateImageManipulationAdjustmentParamsDefault();
+
+  Future<void> crateApplyFilter(
+      {required int handle, required FilterType filter});
+
+  Future<void> crateBatchCropResizeAdjust(
+      {required int handle,
+      required CropParams cropParams,
+      required int width,
+      required int height,
+      required ResizeFilter resizeFilter,
+      required AdjustmentParams adjustments});
+
+  Future<void> crateBatchResizeAndFilter(
+      {required int handle,
+      required int width,
+      required int height,
+      required ResizeFilter filter,
+      required FilterType imageFilter});
+
+  Future<void> crateBlur({required int handle, required double sigma});
+
+  Future<void> crateClearAllImages();
+
+  Future<int> crateCloneImage({required int handle});
+
+  Future<void> crateCrop({required int handle, required CropParams params});
+
+  Future<void> crateDisposeImage({required int handle});
+
+  Future<void> crateDisposeImages({required List<int> handles});
+
+  Future<void> crateFlipHorizontal({required int handle});
+
+  Future<void> crateFlipVertical({required int handle});
 
   Future<CacheStats> crateGetCacheStats();
 
-  (int, int) crateGetImageDimensions({required List<int> bytes});
+  Future<Uint8List> crateGetImageBytes(
+      {required int handle, required ImageFormat format});
 
-  Future<void> crateInit();
+  Future<(int, int)> crateGetImageDimensions({required int handle});
 
-  Future<void> crateInitCache(
-      {required String cacheDir,
-      required BigInt memoryMb,
-      required BigInt diskMb});
+  Future<void> crateGrayscale({required int handle});
 
-  Future<List<ResultImageDataString>> crateLoadBatch(
-      {required List<String> urls, required LoadConfig config});
+  Future<void> crateInitializeCache();
 
-  Future<LoadConfig> crateLoadConfigDefault();
+  Future<void> crateInvert({required int handle});
 
-  Future<ImageData> crateLoadImage(
-      {required String url, required LoadConfig config});
+  Future<int> crateLoadImageFromBytes({required List<int> bytes});
 
-  Future<List<ResultString>> cratePrefetchImages(
-      {required List<String> urls, required LoadConfig config});
+  Future<int> crateLoadImageFromPath({required String path});
 
-  ImageData crateResizeImage(
-      {required ImageData img,
-      required int targetWidth,
-      required int targetHeight,
-      required DecodeQuality quality});
+  Future<void> crateOverlay(
+      {required int handle,
+      required int overlayHandle,
+      required int x,
+      required int y,
+      required double opacity});
+
+  Future<void> crateResize(
+      {required int handle,
+      required int width,
+      required int height,
+      required ResizeFilter filter});
+
+  Future<void> crateResizeToFill(
+      {required int handle,
+      required int width,
+      required int height,
+      required ResizeFilter filter});
+
+  Future<void> crateResizeToFit(
+      {required int handle,
+      required int maxWidth,
+      required int maxHeight,
+      required ResizeFilter filter});
+
+  Future<void> crateRotate({required int handle, required int degrees});
+
+  Future<void> crateSharpen({required int handle, required double amount});
+
+  Future<WatermarkParams> crateImageManipulationWatermarkParamsDefault();
 
   RustArcIncrementStrongCountFnType
-      get rust_arc_increment_strong_count_ResultImageDataString;
+      get rust_arc_increment_strong_count_ImageCache;
 
   RustArcDecrementStrongCountFnType
-      get rust_arc_decrement_strong_count_ResultImageDataString;
+      get rust_arc_decrement_strong_count_ImageCache;
 
-  CrossPlatformFinalizerArg
-      get rust_arc_decrement_strong_count_ResultImageDataStringPtr;
-
-  RustArcIncrementStrongCountFnType
-      get rust_arc_increment_strong_count_ResultString;
-
-  RustArcDecrementStrongCountFnType
-      get rust_arc_decrement_strong_count_ResultString;
-
-  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ResultStringPtr;
+  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ImageCachePtr;
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -157,201 +310,1313 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   });
 
   @override
-  ImageData crateApplyTransform(
-      {required ImageData img,
-      int? targetW,
-      int? targetH,
-      required BoxFit fit,
-      required DecodeQuality quality}) {
-    return handler.executeSync(SyncTask(
-      callFfi: () {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_box_autoadd_image_data(img, serializer);
-        sse_encode_opt_box_autoadd_u_32(targetW, serializer);
-        sse_encode_opt_box_autoadd_u_32(targetH, serializer);
-        sse_encode_box_fit(fit, serializer);
-        sse_encode_decode_quality(quality, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 1)!;
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_image_data,
-        decodeErrorData: sse_decode_String,
-      ),
-      constMeta: kCrateApplyTransformConstMeta,
-      argValues: [img, targetW, targetH, fit, quality],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateApplyTransformConstMeta => const TaskConstMeta(
-        debugName: "apply_transform",
-        argNames: ["img", "targetW", "targetH", "fit", "quality"],
-      );
-
-  @override
-  BigInt crateCalculateMemorySize({required int width, required int height}) {
-    return handler.executeSync(SyncTask(
-      callFfi: () {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_u_32(width, serializer);
-        sse_encode_u_32(height, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2)!;
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_u_64,
-        decodeErrorData: null,
-      ),
-      constMeta: kCrateCalculateMemorySizeConstMeta,
-      argValues: [width, height],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateCalculateMemorySizeConstMeta => const TaskConstMeta(
-        debugName: "calculate_memory_size",
-        argNames: ["width", "height"],
-      );
-
-  @override
-  Future<void> crateClearCache() {
+  Future<void> crateImageManipulationImageCacheAddWatermark(
+      {required ImageCache that,
+      required int handle,
+      required int watermarkHandle,
+      required WatermarkParams params}) {
     return handler.executeNormal(NormalTask(
       callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_u_32(watermarkHandle, serializer);
+        sse_encode_box_autoadd_watermark_params(params, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 1, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheAddWatermarkConstMeta,
+      argValues: [that, handle, watermarkHandle, params],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheAddWatermarkConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_add_watermark",
+        argNames: ["that", "handle", "watermarkHandle", "params"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheAdjustAll(
+      {required ImageCache that,
+      required int handle,
+      required AdjustmentParams params}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_box_autoadd_adjustment_params(params, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 2, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheAdjustAllConstMeta,
+      argValues: [that, handle, params],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheAdjustAllConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_adjust_all",
+        argNames: ["that", "handle", "params"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheAdjustBrightness(
+      {required ImageCache that, required int handle, required int value}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_i_32(value, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
             funcId: 3, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheAdjustBrightnessConstMeta,
+      argValues: [that, handle, value],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta
+      get kCrateImageManipulationImageCacheAdjustBrightnessConstMeta =>
+          const TaskConstMeta(
+            debugName: "ImageCache_adjust_brightness",
+            argNames: ["that", "handle", "value"],
+          );
+
+  @override
+  Future<void> crateImageManipulationImageCacheAdjustContrast(
+      {required ImageCache that, required int handle, required int value}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_i_32(value, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 4, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheAdjustContrastConstMeta,
+      argValues: [that, handle, value],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheAdjustContrastConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_adjust_contrast",
+        argNames: ["that", "handle", "value"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheAdjustHue(
+      {required ImageCache that, required int handle, required int value}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_i_32(value, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 5, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheAdjustHueConstMeta,
+      argValues: [that, handle, value],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheAdjustHueConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_adjust_hue",
+        argNames: ["that", "handle", "value"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheAdjustSaturation(
+      {required ImageCache that, required int handle, required int value}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_i_32(value, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 6, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheAdjustSaturationConstMeta,
+      argValues: [that, handle, value],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta
+      get kCrateImageManipulationImageCacheAdjustSaturationConstMeta =>
+          const TaskConstMeta(
+            debugName: "ImageCache_adjust_saturation",
+            argNames: ["that", "handle", "value"],
+          );
+
+  @override
+  Future<void> crateImageManipulationImageCacheApplyFilter(
+      {required ImageCache that,
+      required int handle,
+      required FilterType filter}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_filter_type(filter, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 7, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheApplyFilterConstMeta,
+      argValues: [that, handle, filter],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheApplyFilterConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_apply_filter",
+        argNames: ["that", "handle", "filter"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheBlur(
+      {required ImageCache that, required int handle, required double sigma}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_f_32(sigma, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 8, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheBlurConstMeta,
+      argValues: [that, handle, sigma],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheBlurConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_blur",
+        argNames: ["that", "handle", "sigma"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheClearAll(
+      {required ImageCache that}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 9, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
         decodeErrorData: null,
       ),
-      constMeta: kCrateClearCacheConstMeta,
+      constMeta: kCrateImageManipulationImageCacheClearAllConstMeta,
+      argValues: [that],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheClearAllConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_clear_all",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<int> crateImageManipulationImageCacheCloneImage(
+      {required ImageCache that, required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 10, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_u_32,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheCloneImageConstMeta,
+      argValues: [that, handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheCloneImageConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_clone_image",
+        argNames: ["that", "handle"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheCrop(
+      {required ImageCache that,
+      required int handle,
+      required CropParams params}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_box_autoadd_crop_params(params, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 11, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheCropConstMeta,
+      argValues: [that, handle, params],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheCropConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_crop",
+        argNames: ["that", "handle", "params"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheFlipHorizontal(
+      {required ImageCache that, required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 12, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheFlipHorizontalConstMeta,
+      argValues: [that, handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheFlipHorizontalConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_flip_horizontal",
+        argNames: ["that", "handle"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheFlipVertical(
+      {required ImageCache that, required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 13, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheFlipVerticalConstMeta,
+      argValues: [that, handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheFlipVerticalConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_flip_vertical",
+        argNames: ["that", "handle"],
+      );
+
+  @override
+  Future<Uint8List> crateImageManipulationImageCacheGetBytes(
+      {required ImageCache that,
+      required int handle,
+      required ImageFormat format}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_image_format(format, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 14, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_list_prim_u_8_strict,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheGetBytesConstMeta,
+      argValues: [that, handle, format],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheGetBytesConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_get_bytes",
+        argNames: ["that", "handle", "format"],
+      );
+
+  @override
+  Future<(int, int)> crateImageManipulationImageCacheGetDimensions(
+      {required ImageCache that, required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 15, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_record_u_32_u_32,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheGetDimensionsConstMeta,
+      argValues: [that, handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheGetDimensionsConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_get_dimensions",
+        argNames: ["that", "handle"],
+      );
+
+  @override
+  Future<CacheStats> crateImageManipulationImageCacheGetStats(
+      {required ImageCache that}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 16, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_cache_stats,
+        decodeErrorData: null,
+      ),
+      constMeta: kCrateImageManipulationImageCacheGetStatsConstMeta,
+      argValues: [that],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheGetStatsConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_get_stats",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheGrayscale(
+      {required ImageCache that, required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 17, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheGrayscaleConstMeta,
+      argValues: [that, handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheGrayscaleConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_grayscale",
+        argNames: ["that", "handle"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheInvert(
+      {required ImageCache that, required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 18, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheInvertConstMeta,
+      argValues: [that, handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheInvertConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_invert",
+        argNames: ["that", "handle"],
+      );
+
+  @override
+  Future<int> crateImageManipulationImageCacheLoadFromBytes(
+      {required ImageCache that, required List<int> bytes}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_list_prim_u_8_loose(bytes, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 19, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_u_32,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheLoadFromBytesConstMeta,
+      argValues: [that, bytes],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheLoadFromBytesConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_load_from_bytes",
+        argNames: ["that", "bytes"],
+      );
+
+  @override
+  Future<int> crateImageManipulationImageCacheLoadFromPath(
+      {required ImageCache that, required String path}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_String(path, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 20, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_u_32,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheLoadFromPathConstMeta,
+      argValues: [that, path],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheLoadFromPathConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_load_from_path",
+        argNames: ["that", "path"],
+      );
+
+  @override
+  Future<ImageCache> crateImageManipulationImageCacheNew() {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 21, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData:
+            sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache,
+        decodeErrorData: null,
+      ),
+      constMeta: kCrateImageManipulationImageCacheNewConstMeta,
       argValues: [],
       apiImpl: this,
     ));
   }
 
-  TaskConstMeta get kCrateClearCacheConstMeta => const TaskConstMeta(
-        debugName: "clear_cache",
+  TaskConstMeta get kCrateImageManipulationImageCacheNewConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_new",
         argNames: [],
       );
 
   @override
-  ImageData crateDecodeImage({required List<int> bytes}) {
-    return handler.executeSync(SyncTask(
-      callFfi: () {
+  Future<void> crateImageManipulationImageCacheOverlay(
+      {required ImageCache that,
+      required int handle,
+      required int overlayHandle,
+      required int x,
+      required int y,
+      required double opacity}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_list_prim_u_8_loose(bytes, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_u_32(overlayHandle, serializer);
+        sse_encode_i_32(x, serializer);
+        sse_encode_i_32(y, serializer);
+        sse_encode_f_32(opacity, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 22, port: port_);
       },
       codec: SseCodec(
-        decodeSuccessData: sse_decode_image_data,
-        decodeErrorData: sse_decode_String,
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
       ),
-      constMeta: kCrateDecodeImageConstMeta,
-      argValues: [bytes],
+      constMeta: kCrateImageManipulationImageCacheOverlayConstMeta,
+      argValues: [that, handle, overlayHandle, x, y, opacity],
       apiImpl: this,
     ));
   }
 
-  TaskConstMeta get kCrateDecodeImageConstMeta => const TaskConstMeta(
-        debugName: "decode_image",
-        argNames: ["bytes"],
+  TaskConstMeta get kCrateImageManipulationImageCacheOverlayConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_overlay",
+        argNames: ["that", "handle", "overlayHandle", "x", "y", "opacity"],
       );
 
   @override
-  ImageFormat crateDetectFormat({required List<int> bytes}) {
-    return handler.executeSync(SyncTask(
-      callFfi: () {
+  Future<void> crateImageManipulationImageCacheRemove(
+      {required ImageCache that, required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_list_prim_u_8_loose(bytes, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 23, port: port_);
       },
       codec: SseCodec(
-        decodeSuccessData: sse_decode_image_format,
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheRemoveConstMeta,
+      argValues: [that, handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheRemoveConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_remove",
+        argNames: ["that", "handle"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheResize(
+      {required ImageCache that,
+      required int handle,
+      required int width,
+      required int height,
+      required ResizeFilter filter}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_u_32(width, serializer);
+        sse_encode_u_32(height, serializer);
+        sse_encode_resize_filter(filter, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 24, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheResizeConstMeta,
+      argValues: [that, handle, width, height, filter],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheResizeConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_resize",
+        argNames: ["that", "handle", "width", "height", "filter"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheResizeToFill(
+      {required ImageCache that,
+      required int handle,
+      required int width,
+      required int height,
+      required ResizeFilter filter}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_u_32(width, serializer);
+        sse_encode_u_32(height, serializer);
+        sse_encode_resize_filter(filter, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 25, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheResizeToFillConstMeta,
+      argValues: [that, handle, width, height, filter],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheResizeToFillConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_resize_to_fill",
+        argNames: ["that", "handle", "width", "height", "filter"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheResizeToFit(
+      {required ImageCache that,
+      required int handle,
+      required int maxWidth,
+      required int maxHeight,
+      required ResizeFilter filter}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_u_32(maxWidth, serializer);
+        sse_encode_u_32(maxHeight, serializer);
+        sse_encode_resize_filter(filter, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 26, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheResizeToFitConstMeta,
+      argValues: [that, handle, maxWidth, maxHeight, filter],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheResizeToFitConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_resize_to_fit",
+        argNames: ["that", "handle", "maxWidth", "maxHeight", "filter"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheRotate(
+      {required ImageCache that, required int handle, required int degrees}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_i_32(degrees, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 27, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheRotateConstMeta,
+      argValues: [that, handle, degrees],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheRotateConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_rotate",
+        argNames: ["that", "handle", "degrees"],
+      );
+
+  @override
+  Future<void> crateImageManipulationImageCacheSharpen(
+      {required ImageCache that, required int handle, required double amount}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+            that, serializer);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_f_32(amount, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 28, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateImageManipulationImageCacheSharpenConstMeta,
+      argValues: [that, handle, amount],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateImageManipulationImageCacheSharpenConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImageCache_sharpen",
+        argNames: ["that", "handle", "amount"],
+      );
+
+  @override
+  Future<void> crateAddWatermark(
+      {required int handle,
+      required int watermarkHandle,
+      required WatermarkParams params}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_u_32(watermarkHandle, serializer);
+        sse_encode_box_autoadd_watermark_params(params, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 29, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateAddWatermarkConstMeta,
+      argValues: [handle, watermarkHandle, params],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateAddWatermarkConstMeta => const TaskConstMeta(
+        debugName: "add_watermark",
+        argNames: ["handle", "watermarkHandle", "params"],
+      );
+
+  @override
+  Future<void> crateAdjustAll(
+      {required int handle, required AdjustmentParams params}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_box_autoadd_adjustment_params(params, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 30, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateAdjustAllConstMeta,
+      argValues: [handle, params],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateAdjustAllConstMeta => const TaskConstMeta(
+        debugName: "adjust_all",
+        argNames: ["handle", "params"],
+      );
+
+  @override
+  Future<void> crateAdjustBrightness(
+      {required int handle, required int value}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_i_32(value, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 31, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateAdjustBrightnessConstMeta,
+      argValues: [handle, value],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateAdjustBrightnessConstMeta => const TaskConstMeta(
+        debugName: "adjust_brightness",
+        argNames: ["handle", "value"],
+      );
+
+  @override
+  Future<void> crateAdjustContrast({required int handle, required int value}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_i_32(value, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 32, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateAdjustContrastConstMeta,
+      argValues: [handle, value],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateAdjustContrastConstMeta => const TaskConstMeta(
+        debugName: "adjust_contrast",
+        argNames: ["handle", "value"],
+      );
+
+  @override
+  Future<void> crateAdjustHue({required int handle, required int value}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_i_32(value, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 33, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateAdjustHueConstMeta,
+      argValues: [handle, value],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateAdjustHueConstMeta => const TaskConstMeta(
+        debugName: "adjust_hue",
+        argNames: ["handle", "value"],
+      );
+
+  @override
+  Future<void> crateAdjustSaturation(
+      {required int handle, required int value}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_i_32(value, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 34, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateAdjustSaturationConstMeta,
+      argValues: [handle, value],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateAdjustSaturationConstMeta => const TaskConstMeta(
+        debugName: "adjust_saturation",
+        argNames: ["handle", "value"],
+      );
+
+  @override
+  Future<AdjustmentParams> crateImageManipulationAdjustmentParamsDefault() {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 35, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_adjustment_params,
         decodeErrorData: null,
       ),
-      constMeta: kCrateDetectFormatConstMeta,
-      argValues: [bytes],
+      constMeta: kCrateImageManipulationAdjustmentParamsDefaultConstMeta,
+      argValues: [],
       apiImpl: this,
     ));
   }
 
-  TaskConstMeta get kCrateDetectFormatConstMeta => const TaskConstMeta(
-        debugName: "detect_format",
-        argNames: ["bytes"],
+  TaskConstMeta get kCrateImageManipulationAdjustmentParamsDefaultConstMeta =>
+      const TaskConstMeta(
+        debugName: "adjustment_params_default",
+        argNames: [],
       );
 
   @override
-  Uint8List crateEncodeImageJpeg(
-      {required ImageData data, required int quality}) {
-    return handler.executeSync(SyncTask(
-      callFfi: () {
+  Future<void> crateApplyFilter(
+      {required int handle, required FilterType filter}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_box_autoadd_image_data(data, serializer);
-        sse_encode_u_8(quality, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+        sse_encode_u_32(handle, serializer);
+        sse_encode_filter_type(filter, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 36, port: port_);
       },
       codec: SseCodec(
-        decodeSuccessData: sse_decode_list_prim_u_8_strict,
-        decodeErrorData: sse_decode_String,
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
       ),
-      constMeta: kCrateEncodeImageJpegConstMeta,
-      argValues: [data, quality],
+      constMeta: kCrateApplyFilterConstMeta,
+      argValues: [handle, filter],
       apiImpl: this,
     ));
   }
 
-  TaskConstMeta get kCrateEncodeImageJpegConstMeta => const TaskConstMeta(
-        debugName: "encode_image_jpeg",
-        argNames: ["data", "quality"],
+  TaskConstMeta get kCrateApplyFilterConstMeta => const TaskConstMeta(
+        debugName: "apply_filter",
+        argNames: ["handle", "filter"],
       );
 
   @override
-  Uint8List crateEncodeImagePng({required ImageData data}) {
-    return handler.executeSync(SyncTask(
-      callFfi: () {
+  Future<void> crateBatchCropResizeAdjust(
+      {required int handle,
+      required CropParams cropParams,
+      required int width,
+      required int height,
+      required ResizeFilter resizeFilter,
+      required AdjustmentParams adjustments}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_box_autoadd_image_data(data, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+        sse_encode_u_32(handle, serializer);
+        sse_encode_box_autoadd_crop_params(cropParams, serializer);
+        sse_encode_u_32(width, serializer);
+        sse_encode_u_32(height, serializer);
+        sse_encode_resize_filter(resizeFilter, serializer);
+        sse_encode_box_autoadd_adjustment_params(adjustments, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 37, port: port_);
       },
       codec: SseCodec(
-        decodeSuccessData: sse_decode_list_prim_u_8_strict,
-        decodeErrorData: sse_decode_String,
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
       ),
-      constMeta: kCrateEncodeImagePngConstMeta,
-      argValues: [data],
+      constMeta: kCrateBatchCropResizeAdjustConstMeta,
+      argValues: [handle, cropParams, width, height, resizeFilter, adjustments],
       apiImpl: this,
     ));
   }
 
-  TaskConstMeta get kCrateEncodeImagePngConstMeta => const TaskConstMeta(
-        debugName: "encode_image_png",
-        argNames: ["data"],
+  TaskConstMeta get kCrateBatchCropResizeAdjustConstMeta => const TaskConstMeta(
+        debugName: "batch_crop_resize_adjust",
+        argNames: [
+          "handle",
+          "cropParams",
+          "width",
+          "height",
+          "resizeFilter",
+          "adjustments"
+        ],
       );
 
   @override
-  Uint8List crateEncodeImageWebp(
-      {required ImageData data, required int quality}) {
-    return handler.executeSync(SyncTask(
-      callFfi: () {
+  Future<void> crateBatchResizeAndFilter(
+      {required int handle,
+      required int width,
+      required int height,
+      required ResizeFilter filter,
+      required FilterType imageFilter}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_box_autoadd_image_data(data, serializer);
-        sse_encode_u_8(quality, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+        sse_encode_u_32(handle, serializer);
+        sse_encode_u_32(width, serializer);
+        sse_encode_u_32(height, serializer);
+        sse_encode_resize_filter(filter, serializer);
+        sse_encode_filter_type(imageFilter, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 38, port: port_);
       },
       codec: SseCodec(
-        decodeSuccessData: sse_decode_list_prim_u_8_strict,
-        decodeErrorData: sse_decode_String,
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
       ),
-      constMeta: kCrateEncodeImageWebpConstMeta,
-      argValues: [data, quality],
+      constMeta: kCrateBatchResizeAndFilterConstMeta,
+      argValues: [handle, width, height, filter, imageFilter],
       apiImpl: this,
     ));
   }
 
-  TaskConstMeta get kCrateEncodeImageWebpConstMeta => const TaskConstMeta(
-        debugName: "encode_image_webp",
-        argNames: ["data", "quality"],
+  TaskConstMeta get kCrateBatchResizeAndFilterConstMeta => const TaskConstMeta(
+        debugName: "batch_resize_and_filter",
+        argNames: ["handle", "width", "height", "filter", "imageFilter"],
+      );
+
+  @override
+  Future<void> crateBlur({required int handle, required double sigma}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_f_32(sigma, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 39, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateBlurConstMeta,
+      argValues: [handle, sigma],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateBlurConstMeta => const TaskConstMeta(
+        debugName: "blur",
+        argNames: ["handle", "sigma"],
+      );
+
+  @override
+  Future<void> crateClearAllImages() {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 40, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateClearAllImagesConstMeta,
+      argValues: [],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateClearAllImagesConstMeta => const TaskConstMeta(
+        debugName: "clear_all_images",
+        argNames: [],
+      );
+
+  @override
+  Future<int> crateCloneImage({required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 41, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_u_32,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateCloneImageConstMeta,
+      argValues: [handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateCloneImageConstMeta => const TaskConstMeta(
+        debugName: "clone_image",
+        argNames: ["handle"],
+      );
+
+  @override
+  Future<void> crateCrop({required int handle, required CropParams params}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_box_autoadd_crop_params(params, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 42, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateCropConstMeta,
+      argValues: [handle, params],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateCropConstMeta => const TaskConstMeta(
+        debugName: "crop",
+        argNames: ["handle", "params"],
+      );
+
+  @override
+  Future<void> crateDisposeImage({required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 43, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateDisposeImageConstMeta,
+      argValues: [handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateDisposeImageConstMeta => const TaskConstMeta(
+        debugName: "dispose_image",
+        argNames: ["handle"],
+      );
+
+  @override
+  Future<void> crateDisposeImages({required List<int> handles}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_list_prim_u_32_loose(handles, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 44, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateDisposeImagesConstMeta,
+      argValues: [handles],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateDisposeImagesConstMeta => const TaskConstMeta(
+        debugName: "dispose_images",
+        argNames: ["handles"],
+      );
+
+  @override
+  Future<void> crateFlipHorizontal({required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 45, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateFlipHorizontalConstMeta,
+      argValues: [handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateFlipHorizontalConstMeta => const TaskConstMeta(
+        debugName: "flip_horizontal",
+        argNames: ["handle"],
+      );
+
+  @override
+  Future<void> crateFlipVertical({required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 46, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateFlipVerticalConstMeta,
+      argValues: [handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateFlipVerticalConstMeta => const TaskConstMeta(
+        debugName: "flip_vertical",
+        argNames: ["handle"],
       );
 
   @override
@@ -360,11 +1625,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 9, port: port_);
+            funcId: 47, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_cache_stats,
-        decodeErrorData: null,
+        decodeErrorData: sse_decode_AnyhowException,
       ),
       constMeta: kCrateGetCacheStatsConstMeta,
       argValues: [],
@@ -378,259 +1643,418 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  (int, int) crateGetImageDimensions({required List<int> bytes}) {
-    return handler.executeSync(SyncTask(
-      callFfi: () {
+  Future<Uint8List> crateGetImageBytes(
+      {required int handle, required ImageFormat format}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_list_prim_u_8_loose(bytes, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+        sse_encode_u_32(handle, serializer);
+        sse_encode_image_format(format, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 48, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_list_prim_u_8_strict,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateGetImageBytesConstMeta,
+      argValues: [handle, format],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateGetImageBytesConstMeta => const TaskConstMeta(
+        debugName: "get_image_bytes",
+        argNames: ["handle", "format"],
+      );
+
+  @override
+  Future<(int, int)> crateGetImageDimensions({required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 49, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_record_u_32_u_32,
-        decodeErrorData: sse_decode_String,
+        decodeErrorData: sse_decode_AnyhowException,
       ),
       constMeta: kCrateGetImageDimensionsConstMeta,
-      argValues: [bytes],
+      argValues: [handle],
       apiImpl: this,
     ));
   }
 
   TaskConstMeta get kCrateGetImageDimensionsConstMeta => const TaskConstMeta(
         debugName: "get_image_dimensions",
+        argNames: ["handle"],
+      );
+
+  @override
+  Future<void> crateGrayscale({required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 50, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateGrayscaleConstMeta,
+      argValues: [handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateGrayscaleConstMeta => const TaskConstMeta(
+        debugName: "grayscale",
+        argNames: ["handle"],
+      );
+
+  @override
+  Future<void> crateInitializeCache() {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 51, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateInitializeCacheConstMeta,
+      argValues: [],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateInitializeCacheConstMeta => const TaskConstMeta(
+        debugName: "initialize_cache",
+        argNames: [],
+      );
+
+  @override
+  Future<void> crateInvert({required int handle}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 52, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateInvertConstMeta,
+      argValues: [handle],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateInvertConstMeta => const TaskConstMeta(
+        debugName: "invert",
+        argNames: ["handle"],
+      );
+
+  @override
+  Future<int> crateLoadImageFromBytes({required List<int> bytes}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_list_prim_u_8_loose(bytes, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 53, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_u_32,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateLoadImageFromBytesConstMeta,
+      argValues: [bytes],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateLoadImageFromBytesConstMeta => const TaskConstMeta(
+        debugName: "load_image_from_bytes",
         argNames: ["bytes"],
       );
 
   @override
-  Future<void> crateInit() {
+  Future<int> crateLoadImageFromPath({required String path}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_String(path, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 54, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_u_32,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateLoadImageFromPathConstMeta,
+      argValues: [path],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateLoadImageFromPathConstMeta => const TaskConstMeta(
+        debugName: "load_image_from_path",
+        argNames: ["path"],
+      );
+
+  @override
+  Future<void> crateOverlay(
+      {required int handle,
+      required int overlayHandle,
+      required int x,
+      required int y,
+      required double opacity}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_u_32(overlayHandle, serializer);
+        sse_encode_i_32(x, serializer);
+        sse_encode_i_32(y, serializer);
+        sse_encode_f_32(opacity, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 55, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateOverlayConstMeta,
+      argValues: [handle, overlayHandle, x, y, opacity],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateOverlayConstMeta => const TaskConstMeta(
+        debugName: "overlay",
+        argNames: ["handle", "overlayHandle", "x", "y", "opacity"],
+      );
+
+  @override
+  Future<void> crateResize(
+      {required int handle,
+      required int width,
+      required int height,
+      required ResizeFilter filter}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_u_32(width, serializer);
+        sse_encode_u_32(height, serializer);
+        sse_encode_resize_filter(filter, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 56, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateResizeConstMeta,
+      argValues: [handle, width, height, filter],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateResizeConstMeta => const TaskConstMeta(
+        debugName: "resize",
+        argNames: ["handle", "width", "height", "filter"],
+      );
+
+  @override
+  Future<void> crateResizeToFill(
+      {required int handle,
+      required int width,
+      required int height,
+      required ResizeFilter filter}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_u_32(width, serializer);
+        sse_encode_u_32(height, serializer);
+        sse_encode_resize_filter(filter, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 57, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateResizeToFillConstMeta,
+      argValues: [handle, width, height, filter],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateResizeToFillConstMeta => const TaskConstMeta(
+        debugName: "resize_to_fill",
+        argNames: ["handle", "width", "height", "filter"],
+      );
+
+  @override
+  Future<void> crateResizeToFit(
+      {required int handle,
+      required int maxWidth,
+      required int maxHeight,
+      required ResizeFilter filter}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_u_32(maxWidth, serializer);
+        sse_encode_u_32(maxHeight, serializer);
+        sse_encode_resize_filter(filter, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 58, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateResizeToFitConstMeta,
+      argValues: [handle, maxWidth, maxHeight, filter],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateResizeToFitConstMeta => const TaskConstMeta(
+        debugName: "resize_to_fit",
+        argNames: ["handle", "maxWidth", "maxHeight", "filter"],
+      );
+
+  @override
+  Future<void> crateRotate({required int handle, required int degrees}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_i_32(degrees, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 59, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateRotateConstMeta,
+      argValues: [handle, degrees],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateRotateConstMeta => const TaskConstMeta(
+        debugName: "rotate",
+        argNames: ["handle", "degrees"],
+      );
+
+  @override
+  Future<void> crateSharpen({required int handle, required double amount}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_u_32(handle, serializer);
+        sse_encode_f_32(amount, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 60, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_unit,
+        decodeErrorData: sse_decode_AnyhowException,
+      ),
+      constMeta: kCrateSharpenConstMeta,
+      argValues: [handle, amount],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateSharpenConstMeta => const TaskConstMeta(
+        debugName: "sharpen",
+        argNames: ["handle", "amount"],
+      );
+
+  @override
+  Future<WatermarkParams> crateImageManipulationWatermarkParamsDefault() {
     return handler.executeNormal(NormalTask(
       callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 11, port: port_);
+            funcId: 61, port: port_);
       },
       codec: SseCodec(
-        decodeSuccessData: sse_decode_unit,
+        decodeSuccessData: sse_decode_watermark_params,
         decodeErrorData: null,
       ),
-      constMeta: kCrateInitConstMeta,
+      constMeta: kCrateImageManipulationWatermarkParamsDefaultConstMeta,
       argValues: [],
       apiImpl: this,
     ));
   }
 
-  TaskConstMeta get kCrateInitConstMeta => const TaskConstMeta(
-        debugName: "init",
+  TaskConstMeta get kCrateImageManipulationWatermarkParamsDefaultConstMeta =>
+      const TaskConstMeta(
+        debugName: "watermark_params_default",
         argNames: [],
       );
 
-  @override
-  Future<void> crateInitCache(
-      {required String cacheDir,
-      required BigInt memoryMb,
-      required BigInt diskMb}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(cacheDir, serializer);
-        sse_encode_u_64(memoryMb, serializer);
-        sse_encode_u_64(diskMb, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 12, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_unit,
-        decodeErrorData: null,
-      ),
-      constMeta: kCrateInitCacheConstMeta,
-      argValues: [cacheDir, memoryMb, diskMb],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateInitCacheConstMeta => const TaskConstMeta(
-        debugName: "init_cache",
-        argNames: ["cacheDir", "memoryMb", "diskMb"],
-      );
-
-  @override
-  Future<List<ResultImageDataString>> crateLoadBatch(
-      {required List<String> urls, required LoadConfig config}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_list_String(urls, serializer);
-        sse_encode_box_autoadd_load_config(config, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 13, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData:
-            sse_decode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString,
-        decodeErrorData: null,
-      ),
-      constMeta: kCrateLoadBatchConstMeta,
-      argValues: [urls, config],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateLoadBatchConstMeta => const TaskConstMeta(
-        debugName: "load_batch",
-        argNames: ["urls", "config"],
-      );
-
-  @override
-  Future<LoadConfig> crateLoadConfigDefault() {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 14, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_load_config,
-        decodeErrorData: null,
-      ),
-      constMeta: kCrateLoadConfigDefaultConstMeta,
-      argValues: [],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateLoadConfigDefaultConstMeta => const TaskConstMeta(
-        debugName: "load_config_default",
-        argNames: [],
-      );
-
-  @override
-  Future<ImageData> crateLoadImage(
-      {required String url, required LoadConfig config}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(url, serializer);
-        sse_encode_box_autoadd_load_config(config, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 15, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_image_data,
-        decodeErrorData: sse_decode_String,
-      ),
-      constMeta: kCrateLoadImageConstMeta,
-      argValues: [url, config],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateLoadImageConstMeta => const TaskConstMeta(
-        debugName: "load_image",
-        argNames: ["url", "config"],
-      );
-
-  @override
-  Future<List<ResultString>> cratePrefetchImages(
-      {required List<String> urls, required LoadConfig config}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_list_String(urls, serializer);
-        sse_encode_box_autoadd_load_config(config, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 16, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData:
-            sse_decode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString,
-        decodeErrorData: null,
-      ),
-      constMeta: kCratePrefetchImagesConstMeta,
-      argValues: [urls, config],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCratePrefetchImagesConstMeta => const TaskConstMeta(
-        debugName: "prefetch_images",
-        argNames: ["urls", "config"],
-      );
-
-  @override
-  ImageData crateResizeImage(
-      {required ImageData img,
-      required int targetWidth,
-      required int targetHeight,
-      required DecodeQuality quality}) {
-    return handler.executeSync(SyncTask(
-      callFfi: () {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_box_autoadd_image_data(img, serializer);
-        sse_encode_u_32(targetWidth, serializer);
-        sse_encode_u_32(targetHeight, serializer);
-        sse_encode_decode_quality(quality, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_image_data,
-        decodeErrorData: sse_decode_String,
-      ),
-      constMeta: kCrateResizeImageConstMeta,
-      argValues: [img, targetWidth, targetHeight, quality],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateResizeImageConstMeta => const TaskConstMeta(
-        debugName: "resize_image",
-        argNames: ["img", "targetWidth", "targetHeight", "quality"],
-      );
-
   RustArcIncrementStrongCountFnType
-      get rust_arc_increment_strong_count_ResultImageDataString => wire
-          .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString;
+      get rust_arc_increment_strong_count_ImageCache => wire
+          .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache;
 
   RustArcDecrementStrongCountFnType
-      get rust_arc_decrement_strong_count_ResultImageDataString => wire
-          .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString;
-
-  RustArcIncrementStrongCountFnType
-      get rust_arc_increment_strong_count_ResultString => wire
-          .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString;
-
-  RustArcDecrementStrongCountFnType
-      get rust_arc_decrement_strong_count_ResultString => wire
-          .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString;
+      get rust_arc_decrement_strong_count_ImageCache => wire
+          .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache;
 
   @protected
-  ResultImageDataString
-      dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(
-          dynamic raw) {
+  AnyhowException dco_decode_AnyhowException(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return ResultImageDataStringImpl.frbInternalDcoDecode(raw as List<dynamic>);
+    return AnyhowException(raw as String);
   }
 
   @protected
-  ResultString
-      dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(
+  ImageCache
+      dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
           dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return ResultStringImpl.frbInternalDcoDecode(raw as List<dynamic>);
+    return ImageCacheImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
-  ResultImageDataString
-      dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(
+  ImageCache
+      dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
           dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return ResultImageDataStringImpl.frbInternalDcoDecode(raw as List<dynamic>);
+    return ImageCacheImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
-  ResultString
-      dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(
+  ImageCache
+      dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
           dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return ResultStringImpl.frbInternalDcoDecode(raw as List<dynamic>);
+    return ImageCacheImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ImageCache
+      dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ImageCacheImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -640,33 +2064,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  ImageData dco_decode_box_autoadd_image_data(dynamic raw) {
+  AdjustmentParams dco_decode_adjustment_params(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_image_data(raw);
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return AdjustmentParams(
+      brightness: dco_decode_i_32(arr[0]),
+      contrast: dco_decode_i_32(arr[1]),
+      saturation: dco_decode_i_32(arr[2]),
+      hue: dco_decode_i_32(arr[3]),
+    );
   }
 
   @protected
-  LoadConfig dco_decode_box_autoadd_load_config(dynamic raw) {
+  AdjustmentParams dco_decode_box_autoadd_adjustment_params(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_load_config(raw);
+    return dco_decode_adjustment_params(raw);
   }
 
   @protected
-  int dco_decode_box_autoadd_u_32(dynamic raw) {
+  CropParams dco_decode_box_autoadd_crop_params(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as int;
+    return dco_decode_crop_params(raw);
   }
 
   @protected
-  BoxFit dco_decode_box_fit(dynamic raw) {
+  WatermarkParams dco_decode_box_autoadd_watermark_params(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return BoxFit.values[raw as int];
-  }
-
-  @protected
-  CachePolicy dco_decode_cache_policy(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return CachePolicy.values[raw as int];
+    return dco_decode_watermark_params(raw);
   }
 
   @protected
@@ -676,16 +2102,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (arr.length != 3)
       throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return CacheStats(
-      memoryEntries: dco_decode_usize(arr[0]),
-      memoryBytes: dco_decode_u_64(arr[1]),
-      diskBytes: dco_decode_u_64(arr[2]),
+      imageCount: dco_decode_usize(arr[0]),
+      totalMemoryBytes: dco_decode_usize(arr[1]),
+      averageMemoryPerImage: dco_decode_usize(arr[2]),
     );
   }
 
   @protected
-  DecodeQuality dco_decode_decode_quality(dynamic raw) {
+  CropParams dco_decode_crop_params(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return DecodeQuality.values[raw as int];
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return CropParams(
+      x: dco_decode_u_32(arr[0]),
+      y: dco_decode_u_32(arr[1]),
+      width: dco_decode_u_32(arr[2]),
+      height: dco_decode_u_32(arr[3]),
+    );
+  }
+
+  @protected
+  double dco_decode_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
+  FilterType dco_decode_filter_type(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return FilterType.values[raw as int];
   }
 
   @protected
@@ -695,56 +2141,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  ImageData dco_decode_image_data(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return ImageData(
-      width: dco_decode_u_32(arr[0]),
-      height: dco_decode_u_32(arr[1]),
-      data: dco_decode_list_prim_u_8_strict(arr[2]),
-    );
-  }
-
-  @protected
   ImageFormat dco_decode_image_format(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return ImageFormat.values[raw as int];
   }
 
   @protected
-  ImagePriority dco_decode_image_priority(dynamic raw) {
+  List<int> dco_decode_list_prim_u_32_loose(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return ImagePriority.values[raw as int];
+    return raw as List<int>;
   }
 
   @protected
-  List<ResultImageDataString>
-      dco_decode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(
-          dynamic raw) {
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>)
-        .map(
-            dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString)
-        .toList();
-  }
-
-  @protected
-  List<ResultString>
-      dco_decode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(
-          dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>)
-        .map(
-            dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString)
-        .toList();
-  }
-
-  @protected
-  List<String> dco_decode_list_String(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>).map(dco_decode_String).toList();
+    return raw as Uint32List;
   }
 
   @protected
@@ -760,47 +2171,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  List<(String, String)> dco_decode_list_record_string_string(dynamic raw) {
+  Position dco_decode_position(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>).map(dco_decode_record_string_string).toList();
-  }
-
-  @protected
-  LoadConfig dco_decode_load_config(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
-    return LoadConfig(
-      targetWidth: dco_decode_opt_box_autoadd_u_32(arr[0]),
-      targetHeight: dco_decode_opt_box_autoadd_u_32(arr[1]),
-      quality: dco_decode_decode_quality(arr[2]),
-      fit: dco_decode_box_fit(arr[3]),
-      cachePolicy: dco_decode_cache_policy(arr[4]),
-      priority: dco_decode_image_priority(arr[5]),
-      headers: dco_decode_list_record_string_string(arr[6]),
-      timeoutSecs: dco_decode_u_64(arr[7]),
-      retryCount: dco_decode_u_32(arr[8]),
-    );
-  }
-
-  @protected
-  int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
-  }
-
-  @protected
-  (String, String) dco_decode_record_string_string(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 2) {
-      throw Exception('Expected 2 elements, got ${arr.length}');
+    switch (raw[0]) {
+      case 0:
+        return const Position_TopLeft();
+      case 1:
+        return const Position_TopCenter();
+      case 2:
+        return const Position_TopRight();
+      case 3:
+        return const Position_CenterLeft();
+      case 4:
+        return const Position_Center();
+      case 5:
+        return const Position_CenterRight();
+      case 6:
+        return const Position_BottomLeft();
+      case 7:
+        return const Position_BottomCenter();
+      case 8:
+        return const Position_BottomRight();
+      case 9:
+        return Position_Custom(
+          dco_decode_i_32(raw[1]),
+          dco_decode_i_32(raw[2]),
+        );
+      default:
+        throw Exception("unreachable");
     }
-    return (
-      dco_decode_String(arr[0]),
-      dco_decode_String(arr[1]),
-    );
   }
 
   @protected
@@ -817,15 +2216,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  int dco_decode_u_32(dynamic raw) {
+  ResizeFilter dco_decode_resize_filter(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as int;
+    return ResizeFilter.values[raw as int];
   }
 
   @protected
-  BigInt dco_decode_u_64(dynamic raw) {
+  int dco_decode_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dcoDecodeU64(raw);
+    return raw as int;
   }
 
   @protected
@@ -847,38 +2246,58 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  ResultImageDataString
-      sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(
+  WatermarkParams dco_decode_watermark_params(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return WatermarkParams(
+      position: dco_decode_position(arr[0]),
+      opacity: dco_decode_f_32(arr[1]),
+      scale: dco_decode_f_32(arr[2]),
+    );
+  }
+
+  @protected
+  AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_String(deserializer);
+    return AnyhowException(inner);
+  }
+
+  @protected
+  ImageCache
+      sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
           SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    return ResultImageDataStringImpl.frbInternalSseDecode(
+    return ImageCacheImpl.frbInternalSseDecode(
         sse_decode_usize(deserializer), sse_decode_i_32(deserializer));
   }
 
   @protected
-  ResultString
-      sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(
+  ImageCache
+      sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
           SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    return ResultStringImpl.frbInternalSseDecode(
+    return ImageCacheImpl.frbInternalSseDecode(
         sse_decode_usize(deserializer), sse_decode_i_32(deserializer));
   }
 
   @protected
-  ResultImageDataString
-      sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(
+  ImageCache
+      sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
           SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    return ResultImageDataStringImpl.frbInternalSseDecode(
+    return ImageCacheImpl.frbInternalSseDecode(
         sse_decode_usize(deserializer), sse_decode_i_32(deserializer));
   }
 
   @protected
-  ResultString
-      sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(
+  ImageCache
+      sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
           SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    return ResultStringImpl.frbInternalSseDecode(
+    return ImageCacheImpl.frbInternalSseDecode(
         sse_decode_usize(deserializer), sse_decode_i_32(deserializer));
   }
 
@@ -890,69 +2309,78 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  ImageData sse_decode_box_autoadd_image_data(SseDeserializer deserializer) {
+  AdjustmentParams sse_decode_adjustment_params(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_image_data(deserializer));
+    var var_brightness = sse_decode_i_32(deserializer);
+    var var_contrast = sse_decode_i_32(deserializer);
+    var var_saturation = sse_decode_i_32(deserializer);
+    var var_hue = sse_decode_i_32(deserializer);
+    return AdjustmentParams(
+        brightness: var_brightness,
+        contrast: var_contrast,
+        saturation: var_saturation,
+        hue: var_hue);
   }
 
   @protected
-  LoadConfig sse_decode_box_autoadd_load_config(SseDeserializer deserializer) {
+  AdjustmentParams sse_decode_box_autoadd_adjustment_params(
+      SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_load_config(deserializer));
+    return (sse_decode_adjustment_params(deserializer));
   }
 
   @protected
-  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
+  CropParams sse_decode_box_autoadd_crop_params(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_u_32(deserializer));
+    return (sse_decode_crop_params(deserializer));
   }
 
   @protected
-  BoxFit sse_decode_box_fit(SseDeserializer deserializer) {
+  WatermarkParams sse_decode_box_autoadd_watermark_params(
+      SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return BoxFit.values[inner];
-  }
-
-  @protected
-  CachePolicy sse_decode_cache_policy(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return CachePolicy.values[inner];
+    return (sse_decode_watermark_params(deserializer));
   }
 
   @protected
   CacheStats sse_decode_cache_stats(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_memoryEntries = sse_decode_usize(deserializer);
-    var var_memoryBytes = sse_decode_u_64(deserializer);
-    var var_diskBytes = sse_decode_u_64(deserializer);
+    var var_imageCount = sse_decode_usize(deserializer);
+    var var_totalMemoryBytes = sse_decode_usize(deserializer);
+    var var_averageMemoryPerImage = sse_decode_usize(deserializer);
     return CacheStats(
-        memoryEntries: var_memoryEntries,
-        memoryBytes: var_memoryBytes,
-        diskBytes: var_diskBytes);
+        imageCount: var_imageCount,
+        totalMemoryBytes: var_totalMemoryBytes,
+        averageMemoryPerImage: var_averageMemoryPerImage);
   }
 
   @protected
-  DecodeQuality sse_decode_decode_quality(SseDeserializer deserializer) {
+  CropParams sse_decode_crop_params(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_x = sse_decode_u_32(deserializer);
+    var var_y = sse_decode_u_32(deserializer);
+    var var_width = sse_decode_u_32(deserializer);
+    var var_height = sse_decode_u_32(deserializer);
+    return CropParams(x: var_x, y: var_y, width: var_width, height: var_height);
+  }
+
+  @protected
+  double sse_decode_f_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat32();
+  }
+
+  @protected
+  FilterType sse_decode_filter_type(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
-    return DecodeQuality.values[inner];
+    return FilterType.values[inner];
   }
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
-  }
-
-  @protected
-  ImageData sse_decode_image_data(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_width = sse_decode_u_32(deserializer);
-    var var_height = sse_decode_u_32(deserializer);
-    var var_data = sse_decode_list_prim_u_8_strict(deserializer);
-    return ImageData(width: var_width, height: var_height, data: var_data);
   }
 
   @protected
@@ -963,54 +2391,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  ImagePriority sse_decode_image_priority(SseDeserializer deserializer) {
+  List<int> sse_decode_list_prim_u_32_loose(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return ImagePriority.values[inner];
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getUint32List(len_);
   }
 
   @protected
-  List<ResultImageDataString>
-      sse_decode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(
-          SseDeserializer deserializer) {
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-
     var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <ResultImageDataString>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(
-          sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(
-              deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<ResultString>
-      sse_decode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(
-          SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <ResultString>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(
-          sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(
-              deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
-  List<String> sse_decode_list_String(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <String>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_String(deserializer));
-    }
-    return ans_;
+    return deserializer.buffer.getUint32List(len_);
   }
 
   @protected
@@ -1028,60 +2419,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  List<(String, String)> sse_decode_list_record_string_string(
-      SseDeserializer deserializer) {
+  Position sse_decode_position(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <(String, String)>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_record_string_string(deserializer));
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return const Position_TopLeft();
+      case 1:
+        return const Position_TopCenter();
+      case 2:
+        return const Position_TopRight();
+      case 3:
+        return const Position_CenterLeft();
+      case 4:
+        return const Position_Center();
+      case 5:
+        return const Position_CenterRight();
+      case 6:
+        return const Position_BottomLeft();
+      case 7:
+        return const Position_BottomCenter();
+      case 8:
+        return const Position_BottomRight();
+      case 9:
+        var var_field0 = sse_decode_i_32(deserializer);
+        var var_field1 = sse_decode_i_32(deserializer);
+        return Position_Custom(var_field0, var_field1);
+      default:
+        throw UnimplementedError('');
     }
-    return ans_;
-  }
-
-  @protected
-  LoadConfig sse_decode_load_config(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_targetWidth = sse_decode_opt_box_autoadd_u_32(deserializer);
-    var var_targetHeight = sse_decode_opt_box_autoadd_u_32(deserializer);
-    var var_quality = sse_decode_decode_quality(deserializer);
-    var var_fit = sse_decode_box_fit(deserializer);
-    var var_cachePolicy = sse_decode_cache_policy(deserializer);
-    var var_priority = sse_decode_image_priority(deserializer);
-    var var_headers = sse_decode_list_record_string_string(deserializer);
-    var var_timeoutSecs = sse_decode_u_64(deserializer);
-    var var_retryCount = sse_decode_u_32(deserializer);
-    return LoadConfig(
-        targetWidth: var_targetWidth,
-        targetHeight: var_targetHeight,
-        quality: var_quality,
-        fit: var_fit,
-        cachePolicy: var_cachePolicy,
-        priority: var_priority,
-        headers: var_headers,
-        timeoutSecs: var_timeoutSecs,
-        retryCount: var_retryCount);
-  }
-
-  @protected
-  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_u_32(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  (String, String) sse_decode_record_string_string(
-      SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_field0 = sse_decode_String(deserializer);
-    var var_field1 = sse_decode_String(deserializer);
-    return (var_field0, var_field1);
   }
 
   @protected
@@ -1093,15 +2460,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  int sse_decode_u_32(SseDeserializer deserializer) {
+  ResizeFilter sse_decode_resize_filter(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getUint32();
+    var inner = sse_decode_i_32(deserializer);
+    return ResizeFilter.values[inner];
   }
 
   @protected
-  BigInt sse_decode_u_64(SseDeserializer deserializer) {
+  int sse_decode_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getBigUint64();
+    return deserializer.buffer.getUint32();
   }
 
   @protected
@@ -1122,49 +2490,62 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  WatermarkParams sse_decode_watermark_params(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_position = sse_decode_position(deserializer);
+    var var_opacity = sse_decode_f_32(deserializer);
+    var var_scale = sse_decode_f_32(deserializer);
+    return WatermarkParams(
+        position: var_position, opacity: var_opacity, scale: var_scale);
+  }
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
   }
 
   @protected
-  void
-      sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(
-          ResultImageDataString self, SseSerializer serializer) {
+  void sse_encode_AnyhowException(
+      AnyhowException self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_usize(
-        (self as ResultImageDataStringImpl).frbInternalSseEncode(move: true),
-        serializer);
+    sse_encode_String(self.message, serializer);
   }
 
   @protected
   void
-      sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(
-          ResultString self, SseSerializer serializer) {
+      sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          ImageCache self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
-        (self as ResultStringImpl).frbInternalSseEncode(move: true),
-        serializer);
+        (self as ImageCacheImpl).frbInternalSseEncode(move: true), serializer);
   }
 
   @protected
   void
-      sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(
-          ResultImageDataString self, SseSerializer serializer) {
+      sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          ImageCache self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
-        (self as ResultImageDataStringImpl).frbInternalSseEncode(move: null),
-        serializer);
+        (self as ImageCacheImpl).frbInternalSseEncode(move: false), serializer);
   }
 
   @protected
   void
-      sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(
-          ResultString self, SseSerializer serializer) {
+      sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          ImageCache self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
-        (self as ResultStringImpl).frbInternalSseEncode(move: null),
-        serializer);
+        (self as ImageCacheImpl).frbInternalSseEncode(move: false), serializer);
+  }
+
+  @protected
+  void
+      sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImageCache(
+          ImageCache self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+        (self as ImageCacheImpl).frbInternalSseEncode(move: null), serializer);
   }
 
   @protected
@@ -1174,47 +2555,61 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_box_autoadd_image_data(
-      ImageData self, SseSerializer serializer) {
+  void sse_encode_adjustment_params(
+      AdjustmentParams self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_image_data(self, serializer);
+    sse_encode_i_32(self.brightness, serializer);
+    sse_encode_i_32(self.contrast, serializer);
+    sse_encode_i_32(self.saturation, serializer);
+    sse_encode_i_32(self.hue, serializer);
   }
 
   @protected
-  void sse_encode_box_autoadd_load_config(
-      LoadConfig self, SseSerializer serializer) {
+  void sse_encode_box_autoadd_adjustment_params(
+      AdjustmentParams self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_load_config(self, serializer);
+    sse_encode_adjustment_params(self, serializer);
   }
 
   @protected
-  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
+  void sse_encode_box_autoadd_crop_params(
+      CropParams self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_32(self, serializer);
+    sse_encode_crop_params(self, serializer);
   }
 
   @protected
-  void sse_encode_box_fit(BoxFit self, SseSerializer serializer) {
+  void sse_encode_box_autoadd_watermark_params(
+      WatermarkParams self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
-  }
-
-  @protected
-  void sse_encode_cache_policy(CachePolicy self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
+    sse_encode_watermark_params(self, serializer);
   }
 
   @protected
   void sse_encode_cache_stats(CacheStats self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_usize(self.memoryEntries, serializer);
-    sse_encode_u_64(self.memoryBytes, serializer);
-    sse_encode_u_64(self.diskBytes, serializer);
+    sse_encode_usize(self.imageCount, serializer);
+    sse_encode_usize(self.totalMemoryBytes, serializer);
+    sse_encode_usize(self.averageMemoryPerImage, serializer);
   }
 
   @protected
-  void sse_encode_decode_quality(DecodeQuality self, SseSerializer serializer) {
+  void sse_encode_crop_params(CropParams self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.x, serializer);
+    sse_encode_u_32(self.y, serializer);
+    sse_encode_u_32(self.width, serializer);
+    sse_encode_u_32(self.height, serializer);
+  }
+
+  @protected
+  void sse_encode_f_32(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat32(self);
+  }
+
+  @protected
+  void sse_encode_filter_type(FilterType self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
   }
@@ -1226,56 +2621,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_image_data(ImageData self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_32(self.width, serializer);
-    sse_encode_u_32(self.height, serializer);
-    sse_encode_list_prim_u_8_strict(self.data, serializer);
-  }
-
-  @protected
   void sse_encode_image_format(ImageFormat self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
   }
 
   @protected
-  void sse_encode_image_priority(ImagePriority self, SseSerializer serializer) {
+  void sse_encode_list_prim_u_32_loose(
+      List<int> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer
+        .putUint32List(self is Uint32List ? self : Uint32List.fromList(self));
   }
 
   @protected
-  void
-      sse_encode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(
-          List<ResultImageDataString> self, SseSerializer serializer) {
+  void sse_encode_list_prim_u_32_strict(
+      Uint32List self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultImageDataString(
-          item, serializer);
-    }
-  }
-
-  @protected
-  void
-      sse_encode_list_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(
-          List<ResultString> self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResultString(
-          item, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_list_String(List<String> self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_String(item, serializer);
-    }
+    serializer.buffer.putUint32List(self);
   }
 
   @protected
@@ -1296,45 +2661,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_list_record_string_string(
-      List<(String, String)> self, SseSerializer serializer) {
+  void sse_encode_position(Position self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_record_string_string(item, serializer);
+    switch (self) {
+      case Position_TopLeft():
+        sse_encode_i_32(0, serializer);
+      case Position_TopCenter():
+        sse_encode_i_32(1, serializer);
+      case Position_TopRight():
+        sse_encode_i_32(2, serializer);
+      case Position_CenterLeft():
+        sse_encode_i_32(3, serializer);
+      case Position_Center():
+        sse_encode_i_32(4, serializer);
+      case Position_CenterRight():
+        sse_encode_i_32(5, serializer);
+      case Position_BottomLeft():
+        sse_encode_i_32(6, serializer);
+      case Position_BottomCenter():
+        sse_encode_i_32(7, serializer);
+      case Position_BottomRight():
+        sse_encode_i_32(8, serializer);
+      case Position_Custom(field0: final field0, field1: final field1):
+        sse_encode_i_32(9, serializer);
+        sse_encode_i_32(field0, serializer);
+        sse_encode_i_32(field1, serializer);
     }
-  }
-
-  @protected
-  void sse_encode_load_config(LoadConfig self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_opt_box_autoadd_u_32(self.targetWidth, serializer);
-    sse_encode_opt_box_autoadd_u_32(self.targetHeight, serializer);
-    sse_encode_decode_quality(self.quality, serializer);
-    sse_encode_box_fit(self.fit, serializer);
-    sse_encode_cache_policy(self.cachePolicy, serializer);
-    sse_encode_image_priority(self.priority, serializer);
-    sse_encode_list_record_string_string(self.headers, serializer);
-    sse_encode_u_64(self.timeoutSecs, serializer);
-    sse_encode_u_32(self.retryCount, serializer);
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_u_32(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_record_string_string(
-      (String, String) self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_String(self.$1, serializer);
-    sse_encode_String(self.$2, serializer);
   }
 
   @protected
@@ -1345,15 +2697,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_u_32(int self, SseSerializer serializer) {
+  void sse_encode_resize_filter(ResizeFilter self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putUint32(self);
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
-  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
+  void sse_encode_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putBigUint64(self);
+    serializer.buffer.putUint32(self);
   }
 
   @protected
@@ -1374,6 +2726,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_watermark_params(
+      WatermarkParams self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_position(self.position, serializer);
+    sse_encode_f_32(self.opacity, serializer);
+    sse_encode_f_32(self.scale, serializer);
+  }
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
@@ -1381,43 +2742,193 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 }
 
 @sealed
-class ResultImageDataStringImpl extends RustOpaque
-    implements ResultImageDataString {
+class ImageCacheImpl extends RustOpaque implements ImageCache {
   // Not to be used by end users
-  ResultImageDataStringImpl.frbInternalDcoDecode(List<dynamic> wire)
+  ImageCacheImpl.frbInternalDcoDecode(List<dynamic> wire)
       : super.frbInternalDcoDecode(wire, _kStaticData);
 
   // Not to be used by end users
-  ResultImageDataStringImpl.frbInternalSseDecode(
-      BigInt ptr, int externalSizeOnNative)
-      : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
-
-  static final _kStaticData = RustArcStaticData(
-    rustArcIncrementStrongCount: RustLib
-        .instance.api.rust_arc_increment_strong_count_ResultImageDataString,
-    rustArcDecrementStrongCount: RustLib
-        .instance.api.rust_arc_decrement_strong_count_ResultImageDataString,
-    rustArcDecrementStrongCountPtr: RustLib
-        .instance.api.rust_arc_decrement_strong_count_ResultImageDataStringPtr,
-  );
-}
-
-@sealed
-class ResultStringImpl extends RustOpaque implements ResultString {
-  // Not to be used by end users
-  ResultStringImpl.frbInternalDcoDecode(List<dynamic> wire)
-      : super.frbInternalDcoDecode(wire, _kStaticData);
-
-  // Not to be used by end users
-  ResultStringImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
+  ImageCacheImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
       : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
 
   static final _kStaticData = RustArcStaticData(
     rustArcIncrementStrongCount:
-        RustLib.instance.api.rust_arc_increment_strong_count_ResultString,
+        RustLib.instance.api.rust_arc_increment_strong_count_ImageCache,
     rustArcDecrementStrongCount:
-        RustLib.instance.api.rust_arc_decrement_strong_count_ResultString,
+        RustLib.instance.api.rust_arc_decrement_strong_count_ImageCache,
     rustArcDecrementStrongCountPtr:
-        RustLib.instance.api.rust_arc_decrement_strong_count_ResultStringPtr,
+        RustLib.instance.api.rust_arc_decrement_strong_count_ImageCachePtr,
   );
+
+  /// Add watermark
+  Future<void> addWatermark(
+          {required int handle,
+          required int watermarkHandle,
+          required WatermarkParams params}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheAddWatermark(
+          that: this,
+          handle: handle,
+          watermarkHandle: watermarkHandle,
+          params: params);
+
+  /// Apply all adjustments at once (more efficient)
+  Future<void> adjustAll(
+          {required int handle, required AdjustmentParams params}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheAdjustAll(
+          that: this, handle: handle, params: params);
+
+  /// Adjust brightness
+  Future<void> adjustBrightness({required int handle, required int value}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheAdjustBrightness(
+          that: this, handle: handle, value: value);
+
+  /// Adjust contrast
+  Future<void> adjustContrast({required int handle, required int value}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheAdjustContrast(
+          that: this, handle: handle, value: value);
+
+  /// Adjust hue
+  Future<void> adjustHue({required int handle, required int value}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheAdjustHue(
+          that: this, handle: handle, value: value);
+
+  /// Adjust saturation
+  Future<void> adjustSaturation({required int handle, required int value}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheAdjustSaturation(
+          that: this, handle: handle, value: value);
+
+  /// Apply filter
+  Future<void> applyFilter({required int handle, required FilterType filter}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheApplyFilter(
+          that: this, handle: handle, filter: filter);
+
+  /// Apply Gaussian blur (custom implementation to avoid version conflicts)
+  Future<void> blur({required int handle, required double sigma}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheBlur(
+          that: this, handle: handle, sigma: sigma);
+
+  /// Clear all images
+  Future<void> clearAll() =>
+      RustLib.instance.api.crateImageManipulationImageCacheClearAll(
+        that: this,
+      );
+
+  /// Clone an image (create new handle with copy)
+  Future<int> cloneImage({required int handle}) => RustLib.instance.api
+      .crateImageManipulationImageCacheCloneImage(that: this, handle: handle);
+
+  /// Crop image
+  Future<void> crop({required int handle, required CropParams params}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheCrop(
+          that: this, handle: handle, params: params);
+
+  /// Flip horizontal
+  Future<void> flipHorizontal({required int handle}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheFlipHorizontal(
+          that: this, handle: handle);
+
+  /// Flip vertical
+  Future<void> flipVertical({required int handle}) => RustLib.instance.api
+      .crateImageManipulationImageCacheFlipVertical(that: this, handle: handle);
+
+  /// Get image bytes in specified format
+  Future<Uint8List> getBytes(
+          {required int handle, required ImageFormat format}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheGetBytes(
+          that: this, handle: handle, format: format);
+
+  /// Get image dimensions
+  Future<(int, int)> getDimensions({required int handle}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheGetDimensions(
+          that: this, handle: handle);
+
+  /// Get cache statistics
+  Future<CacheStats> getStats() =>
+      RustLib.instance.api.crateImageManipulationImageCacheGetStats(
+        that: this,
+      );
+
+  /// Convert to grayscale
+  Future<void> grayscale({required int handle}) => RustLib.instance.api
+      .crateImageManipulationImageCacheGrayscale(that: this, handle: handle);
+
+  /// Invert colors
+  Future<void> invert({required int handle}) => RustLib.instance.api
+      .crateImageManipulationImageCacheInvert(that: this, handle: handle);
+
+  /// Load image from bytes
+  Future<int> loadFromBytes({required List<int> bytes}) => RustLib.instance.api
+      .crateImageManipulationImageCacheLoadFromBytes(that: this, bytes: bytes);
+
+  /// Load image from file path
+  Future<int> loadFromPath({required String path}) => RustLib.instance.api
+      .crateImageManipulationImageCacheLoadFromPath(that: this, path: path);
+
+  /// Overlay one image on another
+  Future<void> overlay(
+          {required int handle,
+          required int overlayHandle,
+          required int x,
+          required int y,
+          required double opacity}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheOverlay(
+          that: this,
+          handle: handle,
+          overlayHandle: overlayHandle,
+          x: x,
+          y: y,
+          opacity: opacity);
+
+  /// Dispose of an image
+  Future<void> remove({required int handle}) => RustLib.instance.api
+      .crateImageManipulationImageCacheRemove(that: this, handle: handle);
+
+  /// Resize using SIMD-optimized fast_image_resize
+  Future<void> resize(
+          {required int handle,
+          required int width,
+          required int height,
+          required ResizeFilter filter}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheResize(
+          that: this,
+          handle: handle,
+          width: width,
+          height: height,
+          filter: filter);
+
+  /// Resize to fill bounds (maintain aspect ratio, may crop)
+  Future<void> resizeToFill(
+          {required int handle,
+          required int width,
+          required int height,
+          required ResizeFilter filter}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheResizeToFill(
+          that: this,
+          handle: handle,
+          width: width,
+          height: height,
+          filter: filter);
+
+  /// Resize to fit within bounds (maintain aspect ratio)
+  Future<void> resizeToFit(
+          {required int handle,
+          required int maxWidth,
+          required int maxHeight,
+          required ResizeFilter filter}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheResizeToFit(
+          that: this,
+          handle: handle,
+          maxWidth: maxWidth,
+          maxHeight: maxHeight,
+          filter: filter);
+
+  /// Rotate image (90, 180, 270 degrees)
+  Future<void> rotate({required int handle, required int degrees}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheRotate(
+          that: this, handle: handle, degrees: degrees);
+
+  /// Sharpen image (custom implementation)
+  Future<void> sharpen({required int handle, required double amount}) =>
+      RustLib.instance.api.crateImageManipulationImageCacheSharpen(
+          that: this, handle: handle, amount: amount);
 }
